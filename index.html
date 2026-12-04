@@ -1,0 +1,3984 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organizador de Estudio</title>
+  <link rel="icon" type="image/x-icon" href="assets/icon.ico" />
+  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <style>
+    /* =========================================================
+       1. DESIGN TOKENS & BASE
+       ========================================================= */
+    :root {
+      --bg: #FAF6EF;
+      --bg-accent: #F4ECE0;
+      --surface: #FFFDF9;
+      --surface-muted: #F4EFE6;
+      --surface-hover: #EFE8DC;
+      --text: #3D352E;
+      --text-muted: #7D7268;
+      --text-soft: #A39689;
+      --border: rgba(61, 53, 46, 0.09);
+      --border-strong: rgba(61, 53, 46, 0.16);
+
+      --peach: #F4A582;
+      --peach-soft: rgba(244, 165, 130, 0.22);
+      --coral: #E87A64;
+      --amber: #E8B362;
+      --sage: #7AA884;
+      --sage-soft: rgba(122, 168, 132, 0.18);
+      --lavender: #B8A9C9;
+      --lavender-soft: rgba(184, 169, 201, 0.2);
+      --sky: #9EC5E6;
+      --sky-soft: rgba(158, 197, 230, 0.22);
+
+      --shadow-panel: 0 8px 28px rgba(61, 53, 46, 0.05);
+      --shadow-card: 0 2px 10px rgba(61, 53, 46, 0.04);
+      --shadow-float: 0 16px 40px rgba(61, 53, 46, 0.12);
+
+      --radius-panel: 24px;
+      --radius-card: 14px;
+      --radius-pill: 999px;
+
+      --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 14%, rgba(244, 165, 130, 0.12), transparent 40%),
+        radial-gradient(circle at 88% 82%, rgba(158, 197, 230, 0.14), transparent 42%),
+        radial-gradient(circle at 52% 46%, rgba(184, 169, 201, 0.08), transparent 48%);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--coral);
+      outline-offset: 2px;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =========================================================
+       2. LAYOUT PRINCIPAL (3 COLUMNAS ESCRITORIO / TABLET)
+       ========================================================= */
+    .app-shell {
+      width: 100%;
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: minmax(270px, 1.05fr) minmax(330px, 1.15fr) minmax(270px, 1.05fr);
+      gap: 22px;
+      align-items: stretch;
+      transition: opacity 800ms var(--ease-soft), transform 800ms var(--ease-soft);
+    }
+
+    @media (min-width: 1024px) {
+      .app-shell {
+        height: 100vh;
+        overflow: hidden;
+      }
+    }
+
+    @media (max-width: 1023px) {
+      .app-shell {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+          "center center"
+          "left right";
+        padding: 16px;
+        gap: 16px;
+      }
+      .col-left { grid-area: left; min-height: 540px; }
+      .col-center { grid-area: center; }
+      .col-right { grid-area: right; min-height: 540px; }
+    }
+
+    .app-shell.is-hidden-for-focus {
+      opacity: 0;
+      transform: scale(0.985);
+      pointer-events: none;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+      box-shadow: var(--shadow-panel);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 20px 22px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+
+    .panel-subtitle {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-pill);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-muted);
+      color: var(--text);
+      transition: background-color 180ms ease, transform 180ms ease;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      transform: translateY(-1px);
+    }
+
+    .pill-btn {
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      font-size: 0.82rem;
+      font-weight: 550;
+      background: var(--surface-muted);
+      color: var(--text);
+      transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+    }
+
+    .pill-btn:hover {
+      background: var(--surface-hover);
+    }
+
+    .pill-btn.is-primary {
+      background: var(--peach-soft);
+      color: #9A482F;
+    }
+
+    .pill-btn.is-primary:hover {
+      background: rgba(244, 165, 130, 0.34);
+    }
+
+    /* =========================================================
+       3. LATERAL IZQUIERDO: TAREAS FIJAS SEMANALES
+       ========================================================= */
+    .weekday-bar {
+      padding: 0 20px 14px;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .weekday-pill {
+      position: relative;
+      height: 36px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 180ms ease, color 180ms ease, transform 150ms ease;
+    }
+
+    .weekday-pill:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .weekday-pill.is-selected {
+      background: var(--text);
+      color: var(--surface);
+    }
+
+    .weekday-pill.is-today::after {
+      content: "";
+      position: absolute;
+      bottom: 4px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--coral);
+    }
+
+    .weekday-pill.is-selected.is-today::after {
+      background: var(--peach);
+    }
+
+    .timeline-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px 16px 20px 12px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(61, 53, 46, 0.16) transparent;
+    }
+
+    .timeline-canvas {
+      position: relative;
+      margin-left: 46px;
+      border-left: 1px solid var(--border);
+    }
+
+    .timeline-hour-row {
+      position: relative;
+      height: 56px;
+      border-top: 1px dashed rgba(61, 53, 46, 0.08);
+    }
+
+    .timeline-hour-label {
+      position: absolute;
+      left: -46px;
+      top: -9px;
+      width: 38px;
+      text-align: right;
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--text-soft);
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    .timeline-now-line {
+      position: absolute;
+      left: -5px;
+      right: 0;
+      height: 2px;
+      background: var(--coral);
+      z-index: 6;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+
+    .timeline-now-line::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--coral);
+      margin-left: -3px;
+      box-shadow: 0 0 0 3px rgba(232, 122, 100, 0.22);
+    }
+
+    .fixed-task-block {
+      position: absolute;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(158, 197, 230, 0.25), rgba(184, 169, 201, 0.22));
+      border: 1px solid rgba(158, 197, 230, 0.45);
+      border-left: 4px solid var(--sky);
+      padding: 6px 8px;
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      overflow: hidden;
+      z-index: 3;
+      transition: transform 180ms ease, box-shadow 180ms ease, opacity 200ms ease, background-color 200ms ease;
+    }
+
+    .fixed-task-block:hover {
+      z-index: 5;
+      box-shadow: var(--shadow-card);
+      transform: translateY(-1px);
+    }
+
+    .fixed-task-block.is-done {
+      background: var(--sage-soft);
+      border-color: rgba(122, 168, 132, 0.35);
+      border-left-color: var(--sage);
+      opacity: 0.82;
+    }
+
+    .fixed-check-btn {
+      width: 18px;
+      height: 18px;
+      margin-top: 1px;
+      border-radius: 6px;
+      border: 1.5px solid rgba(61, 53, 46, 0.35);
+      background: rgba(255, 253, 249, 0.85);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 180ms ease, border-color 180ms ease, transform 150ms ease;
+    }
+
+    .fixed-check-btn:hover {
+      border-color: var(--sage);
+    }
+
+    .fixed-task-block.is-done .fixed-check-btn {
+      background: var(--sage);
+      border-color: var(--sage);
+      color: #FFFDF9;
+    }
+
+    .fixed-task-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .fixed-task-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+
+    .fixed-task-block.is-done .fixed-task-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .fixed-task-time {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      margin-top: 1px;
+    }
+
+    .fixed-task-actions {
+      display: flex;
+      gap: 2px;
+      opacity: 0;
+      transition: opacity 150ms ease;
+      flex-shrink: 0;
+    }
+
+    .fixed-task-block:hover .fixed-task-actions,
+    .fixed-task-block:focus-within .fixed-task-actions {
+      opacity: 1;
+    }
+
+    .mini-action-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .mini-action-btn:hover {
+      background: rgba(61, 53, 46, 0.08);
+      color: var(--text);
+    }
+
+    .mini-action-btn.is-danger:hover {
+      background: rgba(232, 122, 100, 0.18);
+      color: #B44935;
+    }
+
+    .timeline-empty-hint {
+      text-align: center;
+      padding: 14px 12px 4px;
+      font-size: 0.82rem;
+      color: var(--text-soft);
+    }
+
+    /* =========================================================
+       4. COLUMNA CENTRAL: CALENDARIO COMPACTO + TEMPORIZADOR
+       ========================================================= */
+    .col-center {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-height: 0;
+    }
+
+    .calendar-panel {
+      padding: 18px 20px 16px;
+      flex-shrink: 0;
+    }
+
+    .calendar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .calendar-month-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 650;
+      text-transform: capitalize;
+      letter-spacing: -0.01em;
+    }
+
+    .calendar-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .calendar-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+
+    .calendar-weekdays span {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-soft);
+      padding: 2px 0;
+    }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .cal-day {
+      position: relative;
+      height: 40px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 0.84rem;
+      font-weight: 550;
+      color: var(--text);
+      border: 1.5px solid transparent;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 150ms ease;
+    }
+
+    .cal-day:hover {
+      background: var(--surface-muted);
+    }
+
+    .cal-day.is-outside {
+      color: var(--text-soft);
+      opacity: 0.52;
+    }
+
+    .cal-day.is-today {
+      border-color: var(--peach);
+      background: rgba(244, 165, 130, 0.12);
+      font-weight: 700;
+    }
+
+    .cal-day.is-selected {
+      background: var(--text);
+      color: var(--surface);
+      border-color: var(--text);
+    }
+
+    .cal-day.is-today.is-selected {
+      background: var(--text);
+      color: var(--surface);
+      border-color: var(--coral);
+      box-shadow: 0 0 0 2px rgba(244, 165, 130, 0.35);
+    }
+
+    .cal-day.is-exam {
+      background: rgba(232, 122, 100, 0.22);
+      border-color: var(--coral);
+      color: #8C2F1F;
+      font-weight: 700;
+    }
+
+    .cal-day.is-exam:hover {
+      background: rgba(232, 122, 100, 0.34);
+    }
+
+    .cal-day.is-exam.is-outside {
+      opacity: 0.72;
+    }
+
+    .cal-day.is-exam.is-selected {
+      background: #D9644E;
+      border-color: #B84A36;
+      color: #FFFDF9;
+    }
+
+    .cal-day-num {
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cal-mini-ring {
+      width: 11px;
+      height: 11px;
+      display: block;
+    }
+
+    .calendar-summary-bar {
+      margin-top: 12px;
+      padding: 9px 14px;
+      border-radius: 14px;
+      background: var(--surface-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.83rem;
+    }
+
+    .calendar-summary-label {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .calendar-summary-time {
+      font-weight: 650;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Temporizador central */
+    .timer-panel {
+      flex: 1;
+      min-height: 260px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      position: relative;
+    }
+
+    .timer-stage {
+      position: relative;
+      width: min(252px, 100%);
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .timer-circle-btn {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #FFFFFF, #FBF6EE 72%, #F3E9DA 100%);
+      box-shadow:
+        0 14px 34px rgba(61, 53, 46, 0.08),
+        inset 0 2px 6px rgba(255, 255, 255, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 260ms var(--ease-soft), box-shadow 260ms var(--ease-soft);
+    }
+
+    .timer-circle-btn:hover {
+      transform: scale(1.022);
+      box-shadow:
+        0 18px 42px rgba(244, 165, 130, 0.22),
+        inset 0 2px 6px rgba(255, 255, 255, 0.95);
+    }
+
+    .timer-circle-btn:active {
+      transform: scale(0.99);
+    }
+
+    .timer-ring-svg {
+      position: absolute;
+      inset: 8px;
+      width: calc(100% - 16px);
+      height: calc(100% - 16px);
+      transform: rotate(-90deg);
+      pointer-events: none;
+    }
+
+    .timer-ring-track {
+      fill: none;
+      stroke: rgba(61, 53, 46, 0.07);
+      stroke-width: 8;
+    }
+
+    .timer-ring-progress {
+      fill: none;
+      stroke: url(#timerGradient);
+      stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 450ms var(--ease-soft);
+    }
+
+    .timer-center-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      pointer-events: none;
+    }
+
+    .timer-time-btn {
+      pointer-events: auto;
+      padding: 4px 12px;
+      border-radius: 14px;
+      font-size: 2.15rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      transition: background-color 180ms ease, transform 150ms ease;
+    }
+
+    .timer-time-btn:hover {
+      background: rgba(61, 53, 46, 0.06);
+    }
+
+    .timer-goal-chip {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 0.76rem;
+      font-weight: 550;
+      color: var(--text-muted);
+      background: rgba(61, 53, 46, 0.05);
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    .timer-goal-chip:hover {
+      background: rgba(61, 53, 46, 0.1);
+      color: var(--text);
+    }
+
+    .timer-cta-text {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 550;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .timer-cta-text.is-complete {
+      color: #54835E;
+      font-weight: 600;
+    }
+
+    /* =========================================================
+       5. LATERAL DERECHO: TAREAS DIARIAS
+       ========================================================= */
+    .daily-progress-wrap {
+      padding: 0 22px 14px;
+      flex-shrink: 0;
+    }
+
+    .daily-progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 7px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .daily-progress-track {
+      height: 7px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-muted);
+      overflow: hidden;
+    }
+
+    .daily-progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(90deg, var(--peach), var(--sage));
+      transition: width 300ms var(--ease-soft);
+    }
+
+    .carryover-wrap {
+      padding: 0 22px 10px;
+      flex-shrink: 0;
+    }
+
+    .carryover-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--lavender-soft);
+      border: 1px dashed rgba(184, 169, 201, 0.7);
+      color: #584B6E;
+      font-size: 0.81rem;
+      font-weight: 550;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background-color 180ms ease, transform 150ms ease;
+    }
+
+    .carryover-btn:hover {
+      background: rgba(184, 169, 201, 0.32);
+    }
+
+    .daily-add-form {
+      padding: 0 22px 14px;
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .text-input {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+      transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .text-input::placeholder {
+      color: var(--text-soft);
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: var(--peach);
+      background: var(--surface);
+      box-shadow: 0 0 0 3px rgba(244, 165, 130, 0.2);
+    }
+
+    .add-submit-btn {
+      padding: 0 15px;
+      border-radius: 14px;
+      background: var(--text);
+      color: var(--surface);
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: background-color 180ms ease, transform 150ms ease;
+      flex-shrink: 0;
+    }
+
+    .add-submit-btn:hover {
+      background: #2C2520;
+    }
+
+    .daily-list-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 2px 22px 20px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(61, 53, 46, 0.16) transparent;
+    }
+
+    .daily-task-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .daily-task-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px 11px 14px;
+      border-radius: var(--radius-card);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+      transition: transform 180ms var(--ease-soft), box-shadow 180ms ease, opacity 180ms ease, background-color 180ms ease;
+    }
+
+    .daily-task-item:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 14px rgba(61, 53, 46, 0.06);
+    }
+
+    .daily-task-item.is-dragging {
+      opacity: 0.45;
+      transform: scale(0.985);
+    }
+
+    .daily-task-item.drop-before::before,
+    .daily-task-item.drop-after::after {
+      content: "";
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--coral);
+      pointer-events: none;
+    }
+
+    .daily-task-item.drop-before::before {
+      top: -6px;
+    }
+
+    .daily-task-item.drop-after::after {
+      bottom: -6px;
+    }
+
+    .priority-bar {
+      position: absolute;
+      left: 0;
+      top: 7px;
+      bottom: 7px;
+      width: 4px;
+      border-radius: 0 4px 4px 0;
+      background: var(--priority-color, var(--coral));
+      transition: background-color 240ms ease;
+    }
+
+    .drag-handle {
+      color: var(--text-soft);
+      font-size: 0.9rem;
+      line-height: 1;
+      cursor: grab;
+      user-select: none;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .task-check-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 7px;
+      border: 1.75px solid var(--priority-color, var(--coral));
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 180ms ease, border-color 180ms ease, transform 150ms ease;
+    }
+
+    .task-check-btn:hover {
+      transform: scale(1.06);
+    }
+
+    .daily-task-item.is-done {
+      background: var(--surface-muted);
+      box-shadow: none;
+      opacity: 0.72;
+    }
+
+    .daily-task-item.is-done .task-check-btn {
+      background: var(--sage);
+      border-color: var(--sage);
+      color: #FFFDF9;
+    }
+
+    .task-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 0.91rem;
+      color: var(--text);
+      word-break: break-word;
+      cursor: text;
+      user-select: none;
+    }
+
+    .daily-task-item.is-done .task-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .task-edit-input {
+      flex: 1;
+      min-width: 0;
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1.5px solid var(--peach);
+      background: var(--surface);
+      font-size: 0.91rem;
+      color: var(--text);
+    }
+
+    .task-delete-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-soft);
+      opacity: 0;
+      transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease;
+      flex-shrink: 0;
+    }
+
+    .daily-task-item:hover .task-delete-btn,
+    .daily-task-item:focus-within .task-delete-btn {
+      opacity: 1;
+    }
+
+    .task-delete-btn:hover {
+      background: rgba(232, 122, 100, 0.16);
+      color: #B44935;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--text-soft);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    /* Tarjeta de examen del día seleccionado */
+    .daily-exam-banner {
+      margin: 0 22px 12px;
+      padding: 11px 14px;
+      border-radius: 14px;
+      background: rgba(232, 122, 100, 0.14);
+      border: 1px solid rgba(232, 122, 100, 0.42);
+      border-left: 4px solid var(--coral);
+      flex-shrink: 0;
+    }
+
+    .daily-exam-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    .daily-exam-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .daily-exam-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #A83E2B;
+    }
+
+    .daily-exam-time {
+      font-size: 0.76rem;
+      font-weight: 650;
+      color: #8C2F1F;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .daily-exam-subject {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .daily-exam-room {
+      margin-top: 2px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    /* Barra inferior derecha: contador de días para el próximo examen */
+    .exam-countdown-footer {
+      padding: 12px 16px 14px;
+      border-top: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(250, 246, 239, 0.45), rgba(244, 165, 130, 0.12));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .exam-countdown-btn {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid rgba(232, 122, 100, 0.32);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-align: left;
+      transition: transform 180ms var(--ease-soft), box-shadow 180ms ease, border-color 180ms ease;
+    }
+
+    .exam-add-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid rgba(232, 122, 100, 0.32);
+      color: #9A3523;
+      font-size: 1.15rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+    }
+
+    .exam-add-icon-btn:hover {
+      background: rgba(232, 122, 100, 0.18);
+      border-color: var(--coral);
+      transform: translateY(-1px);
+    }
+
+    .exam-countdown-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--coral);
+      box-shadow: 0 6px 16px rgba(232, 122, 100, 0.16);
+    }
+
+    .exam-countdown-days {
+      min-width: 54px;
+      padding: 6px 8px;
+      border-radius: 12px;
+      background: rgba(232, 122, 100, 0.18);
+      color: #9A3523;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.05;
+      flex-shrink: 0;
+    }
+
+    .exam-countdown-num {
+      font-size: 1.12rem;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .exam-countdown-unit {
+      font-size: 0.66rem;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-top: 1px;
+    }
+
+    .exam-countdown-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .exam-countdown-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    .exam-countdown-name {
+      font-size: 0.85rem;
+      font-weight: 650;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .exam-countdown-arrow {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(232, 122, 100, 0.18);
+      color: #9A3523;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 180ms var(--ease-soft), background-color 180ms ease;
+    }
+
+    .exam-countdown-btn:hover .exam-countdown-arrow {
+      transform: translateX(3px);
+      background: var(--coral);
+      color: #FFFDF9;
+    }
+
+    /* =========================================================
+       6. MODO ENFOQUE: ESCENA AMANECER -> ATARDECER -> NOCHE
+       ========================================================= */
+    .focus-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 800ms var(--ease-soft), filter 600ms ease;
+      user-select: none;
+    }
+
+    .focus-overlay.is-active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .focus-overlay.is-paused {
+      filter: saturate(0.76) brightness(0.95);
+    }
+
+    .focus-sky {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      transition: background 900ms ease;
+    }
+
+    .focus-sun-glow-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      transition: opacity 900ms ease;
+    }
+
+    .focus-stars {
+      position: absolute;
+      inset: 0 0 32% 0;
+      z-index: 2;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1600ms ease;
+    }
+
+    .focus-overlay.is-completed .focus-stars {
+      opacity: 1;
+    }
+
+    .star-dot {
+      position: absolute;
+      border-radius: 50%;
+      background: #FFF9E6;
+      box-shadow: 0 0 8px rgba(255, 249, 230, 0.8);
+      animation: starTwinkle var(--dur, 3.6s) ease-in-out var(--delay, 0s) infinite;
+    }
+
+    @keyframes starTwinkle {
+      0%, 100% { opacity: 0.35; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.18); }
+    }
+
+    .focus-moon {
+      position: absolute;
+      top: 14%;
+      right: 18%;
+      width: 74px;
+      height: 74px;
+      z-index: 3;
+      opacity: 0;
+      transform: translateY(18px);
+      pointer-events: none;
+      transition: opacity 1800ms ease 300ms, transform 1800ms var(--ease-soft) 300ms;
+      filter: drop-shadow(0 0 22px rgba(255, 246, 209, 0.45));
+    }
+
+    .focus-overlay.is-completed .focus-moon {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .focus-clouds {
+      position: absolute;
+      inset: 0 0 38% 0;
+      z-index: 3;
+      pointer-events: none;
+      transition: opacity 1200ms ease;
+    }
+
+    .focus-overlay.is-completed .focus-clouds {
+      opacity: 0.14;
+    }
+
+    .cloud-item {
+      position: absolute;
+      opacity: 0.65;
+      animation: cloudDrift var(--cloud-dur, 75s) linear infinite;
+      animation-delay: var(--cloud-delay, 0s);
+    }
+
+    .focus-overlay.is-paused .cloud-item {
+      animation-play-state: paused;
+    }
+
+    @keyframes cloudDrift {
+      from { transform: translateX(-22vw); }
+      to { transform: translateX(122vw); }
+    }
+
+    .focus-sun {
+      position: absolute;
+      width: 156px;
+      height: 156px;
+      border-radius: 50%;
+      z-index: 4;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      background: radial-gradient(circle at 38% 35%, #FFFDF2 0%, #FFE49E 55%, #F8B669 100%);
+      box-shadow:
+        0 0 42px 14px rgba(255, 222, 138, 0.65),
+        0 0 110px 38px rgba(248, 179, 102, 0.35);
+      color: #3E2E20;
+      transition: transform 250ms var(--ease-soft), box-shadow 400ms ease, opacity 1000ms ease;
+    }
+
+    .focus-sun:hover {
+      transform: translate(-50%, -50%) scale(1.04);
+    }
+
+    .focus-sun:focus-visible {
+      outline: 3px solid rgba(255, 255, 255, 0.9);
+      outline-offset: 6px;
+    }
+
+    .focus-overlay.is-completed .focus-sun {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -40%) scale(0.8);
+    }
+
+    .focus-sun-time {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .focus-sun-status {
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: rgba(62, 46, 32, 0.76);
+      min-height: 1em;
+    }
+
+    .focus-meadow {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 36vh;
+      min-height: 200px;
+      max-height: 360px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .focus-meadow svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .focus-exit-btn {
+      position: absolute;
+      top: 22px;
+      right: 26px;
+      z-index: 12;
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 253, 249, 0.22);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #FFFFFF;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 320ms ease, background-color 180ms ease;
+    }
+
+    .focus-overlay.show-controls .focus-exit-btn,
+    .focus-exit-btn:focus-visible {
+      opacity: 1;
+    }
+
+    .focus-exit-btn:hover {
+      background: rgba(255, 253, 249, 0.36);
+    }
+
+    .focus-overlay.is-completed .focus-exit-btn {
+      display: none;
+    }
+
+    /* Confirmación discreta dentro del modo enfoque */
+    .focus-confirm-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      background: rgba(34, 28, 24, 0.38);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 240ms ease;
+    }
+
+    .focus-confirm-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .focus-confirm-card {
+      width: 100%;
+      max-width: 370px;
+      background: rgba(255, 253, 249, 0.96);
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: var(--shadow-float);
+      text-align: center;
+    }
+
+    .focus-confirm-card h3 {
+      margin: 0 0 8px;
+      font-size: 1.08rem;
+      color: var(--text);
+    }
+
+    .focus-confirm-card p {
+      margin: 0 0 18px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .focus-confirm-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    /* Mensaje de felicitación al terminar */
+    .focus-complete-card {
+      position: absolute;
+      top: 44%;
+      left: 50%;
+      transform: translate(-50%, -44%) scale(0.95);
+      z-index: 15;
+      width: min(90vw, 400px);
+      padding: 28px 28px 24px;
+      border-radius: 26px;
+      background: rgba(26, 33, 64, 0.68);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 249, 230, 0.22);
+      color: #FFFDF7;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1000ms ease 500ms, transform 1000ms var(--ease-soft) 500ms;
+      box-shadow: 0 24px 60px rgba(8, 11, 26, 0.45);
+    }
+
+    .focus-overlay.is-completed .focus-complete-card {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .focus-complete-card h2 {
+      margin: 0 0 8px;
+      font-size: 1.35rem;
+      font-weight: 650;
+    }
+
+    .focus-complete-card p {
+      margin: 0 0 20px;
+      font-size: 0.92rem;
+      color: rgba(255, 253, 247, 0.8);
+    }
+
+    .focus-return-btn {
+      padding: 10px 24px;
+      border-radius: var(--radius-pill);
+      background: #FFF6DC;
+      color: #242A48;
+      font-weight: 650;
+      font-size: 0.92rem;
+      transition: transform 180ms ease, background-color 180ms ease;
+    }
+
+    .focus-return-btn:hover {
+      background: #FFFFFF;
+      transform: translateY(-1px);
+    }
+
+    /* =========================================================
+       7. MODALES (OBJETIVO DIARIO & TAREA FIJA)
+       ========================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(61, 53, 46, 0.28);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms ease;
+    }
+
+    .modal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: var(--shadow-float);
+      transform: translateY(8px) scale(0.98);
+      transition: transform 220ms var(--ease-soft);
+    }
+
+    .modal-backdrop.is-open .modal-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 650;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .number-input,
+    .time-input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.94rem;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .weekday-check-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .weekday-toggle-btn {
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    .weekday-toggle-btn.is-active {
+      background: var(--text);
+      color: var(--surface);
+      border-color: var(--text);
+    }
+
+    .form-error {
+      margin: 6px 0 0;
+      font-size: 0.8rem;
+      color: #B44935;
+      min-height: 1.1em;
+    }
+
+    .modal-footer {
+      margin-top: 18px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-secondary {
+      padding: 9px 16px;
+      border-radius: 12px;
+      background: var(--surface-muted);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-hover);
+    }
+
+    .btn-primary {
+      padding: 9px 18px;
+      border-radius: 12px;
+      background: var(--text);
+      color: var(--surface);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: #2B241F;
+    }
+
+    /* =========================================================
+       8. ACCESIBILIDAD: PREFERS-REDUCED-MOTION
+       ========================================================= */
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- =========================================================
+       DASHBOARD PRINCIPAL (3 COLUMNAS)
+       ========================================================= -->
+  <main class="app-shell" id="appShell">
+    <!-- LATERAL IZQUIERDO: TAREAS FIJAS SEMANALES -->
+    <section class="panel col-left" aria-label="Rutina semanal">
+      <header class="panel-header">
+        <div>
+          <h2 class="panel-title">Rutina semanal</h2>
+          <p class="panel-subtitle" id="fixedDaySubtitle">Horario fijo por horas</p>
+        </div>
+        <button type="button" class="pill-btn is-primary" id="addFixedBtn" aria-label="Añadir tarea fija semanal">
+          + Añadir
+        </button>
+      </header>
+
+      <div class="weekday-bar" id="weekdayBar" role="tablist" aria-label="Días de la semana"></div>
+
+      <div class="timeline-scroll" id="timelineScroll">
+        <div class="timeline-canvas" id="timelineCanvas"></div>
+        <div class="timeline-empty-hint" id="timelineEmptyHint" hidden>
+          Sin tareas fijas para este día. Pulsa «+ Añadir» para organizar tu horario.
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTRO: CALENDARIO COMPACTO + TEMPORIZADOR CIRCULAR -->
+    <section class="col-center" aria-label="Calendario y temporizador de estudio">
+      <!-- Calendario mensual compacto -->
+      <div class="panel calendar-panel">
+        <div class="calendar-head">
+          <h1 class="calendar-month-title" id="calendarMonthTitle">Mes Año</h1>
+          <div class="calendar-nav">
+            <button type="button" class="pill-btn" id="calTodayBtn">Hoy</button>
+            <button type="button" class="icon-btn" id="calPrevBtn" aria-label="Mes anterior">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button type="button" class="icon-btn" id="calNextBtn" aria-label="Mes siguiente">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="calendar-weekdays" aria-hidden="true">
+          <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+        </div>
+        <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="Calendario mensual"></div>
+
+        <div class="calendar-summary-bar" id="calendarSummaryBar">
+          <span class="calendar-summary-label" id="calendarSummaryLabel">Hoy</span>
+          <span class="calendar-summary-time" id="calendarSummaryTime">0m de 2h</span>
+        </div>
+      </div>
+
+      <!-- Temporizador circular central -->
+      <div class="panel timer-panel">
+        <div class="timer-stage">
+          <button
+            type="button"
+            class="timer-circle-btn"
+            id="timerCircleBtn"
+            aria-label="Iniciar sesión de estudio en modo enfoque"
+          >
+            <svg class="timer-ring-svg" viewBox="0 0 220 220" aria-hidden="true">
+              <defs>
+                <linearGradient id="timerGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#F4A582" />
+                  <stop offset="55%" stop-color="#E8B362" />
+                  <stop offset="100%" stop-color="#7AA884" />
+                </linearGradient>
+              </defs>
+              <circle class="timer-ring-track" cx="110" cy="110" r="98" />
+              <circle class="timer-ring-progress" id="timerRingProgress" cx="110" cy="110" r="98" />
+            </svg>
+          </button>
+
+          <div class="timer-center-overlay">
+            <button
+              type="button"
+              class="timer-time-btn"
+              id="timerTimeBtn"
+              title="Cambiar tiempo objetivo diario"
+              aria-label="Tiempo restante de hoy, pulsar para ajustar objetivo"
+            >
+              2:00:00
+            </button>
+            <button
+              type="button"
+              class="timer-goal-chip"
+              id="timerGoalBtn"
+              aria-label="Cambiar objetivo diario"
+            >
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 10.2A2.2 2.2 0 1 0 8 5.8a2.2 2.2 0 0 0 0 4.4Z" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M13.2 8c0-.4-.04-.78-.12-1.15l1.36-1.06-1.3-2.25-1.64.52a5.3 5.3 0 0 0-1.98-1.15L9.2 1.2H6.8l-.32 1.71c-.72.24-1.4.64-1.98 1.15l-1.64-.52-1.3 2.25 1.36 1.06a5.4 5.4 0 0 0 0 2.3L1.56 10.2l1.3 2.25 1.64-.52c.58.51 1.26.91 1.98 1.15L6.8 14.8h2.4l.32-1.71c.72-.24 1.4-.64 1.98-1.15l1.64.52 1.3-2.25-1.36-1.06c.08-.37.12-.75.12-1.15Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+              </svg>
+              <span id="timerGoalLabel">Objetivo: 2h</span>
+            </button>
+          </div>
+        </div>
+        <p class="timer-cta-text" id="timerCtaText">Pulsa el círculo para empezar</p>
+      </div>
+    </section>
+
+    <!-- LATERAL DERECHO: TAREAS DEL DÍA -->
+    <section class="panel col-right" aria-label="Tareas del día">
+      <header class="panel-header">
+        <div>
+          <h2 class="panel-title" id="dailyPanelTitle">Tareas del día</h2>
+          <p class="panel-subtitle" id="dailyPanelSubtitle">Arrastra para priorizar</p>
+        </div>
+      </header>
+
+      <div class="daily-exam-banner" id="dailyExamBanner" hidden>
+        <div class="daily-exam-top">
+          <span class="daily-exam-badge">Examen</span>
+          <div class="daily-exam-actions">
+            <span class="daily-exam-time" id="dailyExamTime"></span>
+            <button type="button" class="mini-action-btn" id="editExamBtn" aria-label="Editar examen">✎</button>
+            <button type="button" class="mini-action-btn is-danger" id="deleteExamBtn" aria-label="Eliminar examen">×</button>
+          </div>
+        </div>
+        <div class="daily-exam-subject" id="dailyExamSubject"></div>
+        <div class="daily-exam-room" id="dailyExamRoom"></div>
+      </div>
+
+      <div class="daily-progress-wrap">
+        <div class="daily-progress-meta">
+          <span id="dailyProgressText">0 de 0 completadas</span>
+          <span class="tabular" id="dailyProgressPct">0%</span>
+        </div>
+        <div class="daily-progress-track" aria-hidden="true">
+          <div class="daily-progress-fill" id="dailyProgressFill"></div>
+        </div>
+      </div>
+
+      <div class="carryover-wrap" id="carryoverWrap" hidden>
+        <button type="button" class="carryover-btn" id="carryoverBtn">
+          Traer pendientes de ayer (0)
+        </button>
+      </div>
+
+      <form class="daily-add-form" id="dailyAddForm">
+        <input
+          type="text"
+          class="text-input"
+          id="dailyNewInput"
+          placeholder="Nueva tarea para este día..."
+          aria-label="Nueva tarea para este día"
+          maxlength="140"
+        />
+        <button type="submit" class="add-submit-btn">Añadir</button>
+      </form>
+
+      <div class="daily-list-scroll">
+        <ul class="daily-task-list" id="dailyTaskList"></ul>
+        <div class="empty-state" id="dailyEmptyState" hidden>
+          No hay tareas todavía para este día.<br />
+          Añade la primera arriba y ordénalas según su prioridad.
+        </div>
+      </div>
+
+      <div class="exam-countdown-footer" id="examCountdownFooter">
+        <button
+          type="button"
+          class="exam-countdown-btn"
+          id="examCountdownBtn"
+          aria-label="Ir al próximo examen en el calendario"
+        >
+          <span class="exam-countdown-days">
+            <span class="exam-countdown-num" id="examCountdownNum">--</span>
+            <span class="exam-countdown-unit" id="examCountdownUnit">días</span>
+          </span>
+          <span class="exam-countdown-info">
+            <span class="exam-countdown-label" id="examCountdownLabel">Próximo examen</span>
+            <span class="exam-countdown-name" id="examCountdownName"></span>
+          </span>
+          <span class="exam-countdown-arrow" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </button>
+        <button
+          type="button"
+          class="exam-add-icon-btn"
+          id="addExamBtn"
+          title="Añadir examen"
+          aria-label="Añadir examen al calendario"
+        >
+          +
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================
+       MODO ENFOQUE: ESCENA AMANECER -> ATARDECER -> NOCHE
+       ========================================================= -->
+  <div class="focus-overlay" id="focusOverlay" aria-hidden="true" role="dialog" aria-label="Modo enfoque de estudio">
+    <div class="focus-sky" id="focusSky"></div>
+    <div class="focus-sun-glow-backdrop" id="focusSunBackdrop"></div>
+
+    <!-- Estrellas nocturnas -->
+    <div class="focus-stars" id="focusStars" aria-hidden="true"></div>
+
+    <!-- Luna creciente -->
+    <svg class="focus-moon" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+      <path
+        d="M53.5 57.5C38.5 57.5 26.5 45.5 26.5 30.5C26.5 21.8 30.6 14.1 37 9.1C22.4 11 11 23.5 11 38.6C11 55.1 24.4 68.5 40.9 68.5C53.6 68.5 64.4 60.6 68.8 49.4C64.3 54.4 59.2 57.5 53.5 57.5Z"
+        fill="#FFF5D4"
+      />
+    </svg>
+
+    <!-- Nubes suaves -->
+    <div class="focus-clouds" aria-hidden="true">
+      <svg class="cloud-item" style="top: 12%; width: 170px; --cloud-dur: 82s; --cloud-delay: -18s;" viewBox="0 0 180 70" fill="none">
+        <path d="M32 58H146C160 58 170 49 170 37C170 26 161 18 150 18C147 8 137 2 125 2C113 2 103 9 99 19C95 16 89 14 83 14C69 14 58 24 56 37C54 36 51 35 48 35C36 35 27 44 27 54C27 56 29 58 32 58Z" fill="rgba(255,255,255,0.62)"/>
+      </svg>
+      <svg class="cloud-item" style="top: 23%; width: 220px; --cloud-dur: 105s; --cloud-delay: -62s; opacity: 0.48;" viewBox="0 0 220 80" fill="none">
+        <path d="M28 66H188C204 66 215 56 215 42C215 29 205 20 192 20C186 9 174 2 160 2C146 2 134 10 128 21C122 16 114 13 105 13C89 13 76 24 73 39C69 37 64 36 59 36C44 36 32 47 32 61C32 64 30 66 28 66Z" fill="rgba(255,255,255,0.55)"/>
+      </svg>
+      <svg class="cloud-item" style="top: 8%; width: 135px; --cloud-dur: 68s; --cloud-delay: -44s; opacity: 0.42;" viewBox="0 0 160 60" fill="none">
+        <path d="M22 50H134C146 50 155 42 155 32C155 22 147 15 137 15C133 7 124 2 114 2C103 2 94 9 90 18C85 15 79 13 72 13C59 13 49 22 47 33C44 32 40 31 37 31C26 31 18 39 18 47C18 49 20 50 22 50Z" fill="rgba(255,255,255,0.58)"/>
+      </svg>
+    </div>
+
+    <!-- Sol interactivo con tiempo restante -->
+    <button
+      type="button"
+      class="focus-sun"
+      id="focusSunBtn"
+      aria-label="Pausar o reanudar sesión de estudio"
+    >
+      <span class="focus-sun-time tabular" id="focusSunTime">2:00:00</span>
+      <span class="focus-sun-status" id="focusSunStatus"></span>
+    </button>
+
+    <!-- Pradera con 4 capas de colinas y hierba estilizada -->
+    <div class="focus-meadow" aria-hidden="true">
+      <svg viewBox="0 0 1440 360" preserveAspectRatio="none">
+        <path id="hillLayer1" d="M0,126 C210,74 420,96 670,132 C940,170 1190,88 1440,124 L1440,360 L0,360 Z" fill="#9EB792"/>
+        <path id="hillLayer2" d="M0,178 C290,124 540,188 830,152 C1080,122 1260,156 1440,180 L1440,360 L0,360 Z" fill="#84A77A"/>
+        <path id="hillLayer3" d="M0,226 C260,264 520,184 820,218 C1100,250 1280,200 1440,222 L1440,360 L0,360 Z" fill="#6A9466"/>
+        <path id="hillLayer4" d="M0,276 C320,248 640,308 980,272 C1190,250 1330,272 1440,286 L1440,360 L0,360 Z" fill="#527E52"/>
+        <!-- Brizna de hierba estilizada en primer plano -->
+        <g id="meadowGrass" fill="#466F47" opacity="0.72">
+          <path d="M90,272 Q96,246 105,234 Q100,256 100,274 Z"/>
+          <path d="M104,273 Q113,252 122,243 Q116,260 112,274 Z"/>
+          <path d="M265,264 Q269,240 278,228 Q275,248 274,266 Z"/>
+          <path d="M430,276 Q435,252 444,242 Q441,260 440,278 Z"/>
+          <path d="M442,278 Q450,258 460,250 Q454,266 450,280 Z"/>
+          <path d="M720,290 Q725,265 734,254 Q731,274 730,292 Z"/>
+          <path d="M978,274 Q982,248 992,236 Q989,258 988,276 Z"/>
+          <path d="M990,273 Q998,254 1008,245 Q1002,262 998,274 Z"/>
+          <path d="M1215,268 Q1221,244 1230,234 Q1227,252 1225,270 Z"/>
+          <path d="M1345,278 Q1351,256 1360,246 Q1357,264 1354,280 Z"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Botón discreto de salida -->
+    <button type="button" class="focus-exit-btn" id="focusExitBtn" aria-label="Salir del modo enfoque">
+      Salir (Esc)
+    </button>
+
+    <!-- Confirmación discreta de salida -->
+    <div class="focus-confirm-backdrop" id="focusConfirmBackdrop" aria-hidden="true">
+      <div class="focus-confirm-card">
+        <h3>¿Salir del modo enfoque?</h3>
+        <p id="focusConfirmText">Se guardará el tiempo estudiado hasta ahora.</p>
+        <div class="focus-confirm-actions">
+          <button type="button" class="btn-secondary" id="focusStayBtn">Seguir estudiando</button>
+          <button type="button" class="btn-primary" id="focusLeaveBtn">Guardar y salir</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mensaje al completar el objetivo -->
+    <div class="focus-complete-card" id="focusCompleteCard" aria-live="polite">
+      <h2 id="focusCompleteTitle">¡Objetivo de hoy cumplido! 🌙</h2>
+      <p id="focusCompleteText">Tu sesión de estudio ha quedado registrada en el calendario.</p>
+      <button type="button" class="focus-return-btn" id="focusReturnBtn">Volver</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: CONFIGURAR OBJETIVO DIARIO
+       ========================================================= -->
+  <div class="modal-backdrop" id="goalModalBackdrop" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="goalModalTitle">Objetivo de estudio diario</h3>
+        <button type="button" class="icon-btn" id="goalCloseBtn" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="goalForm">
+        <div class="preset-row" aria-label="Atajos de duración">
+          <button type="button" class="pill-btn goal-preset-btn" data-minutes="30">30 min</button>
+          <button type="button" class="pill-btn goal-preset-btn" data-minutes="60">1 h</button>
+          <button type="button" class="pill-btn goal-preset-btn" data-minutes="120">2 h</button>
+          <button type="button" class="pill-btn goal-preset-btn" data-minutes="180">3 h</button>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="goalHoursInput">Horas</label>
+            <input type="number" id="goalHoursInput" class="number-input" min="0" max="12" step="1" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="goalMinutesInput">Minutos</label>
+            <input type="number" id="goalMinutesInput" class="number-input" min="0" max="59" step="1" required />
+          </div>
+        </div>
+        <p class="form-error" id="goalFormError"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="goalCancelBtn">Cancelar</button>
+          <button type="submit" class="btn-primary">Guardar objetivo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: AÑADIR / EDITAR TAREA FIJA SEMANAL
+       ========================================================= -->
+  <div class="modal-backdrop" id="fixedModalBackdrop" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="fixedModalTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="fixedModalTitle">Nueva tarea fija</h3>
+        <button type="button" class="icon-btn" id="fixedCloseBtn" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="fixedForm">
+        <div class="form-group">
+          <label class="form-label" for="fixedTitleInput">Nombre de la tarea</label>
+          <input type="text" id="fixedTitleInput" class="text-input" placeholder="Ej. Clase de matemáticas" maxlength="100" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="fixedStartInput">Hora inicio</label>
+            <input type="time" id="fixedStartInput" class="time-input" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="fixedEndInput">Hora fin (opcional)</label>
+            <input type="time" id="fixedEndInput" class="time-input" />
+          </div>
+        </div>
+        <div class="form-group">
+          <span class="form-label">Días de la semana</span>
+          <div class="weekday-check-grid" id="fixedWeekdayGrid"></div>
+        </div>
+        <p class="form-error" id="fixedFormError"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="fixedCancelBtn">Cancelar</button>
+          <button type="submit" class="btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL: AÑADIR / EDITAR EXAMEN
+       ========================================================= -->
+  <div class="modal-backdrop" id="examModalBackdrop" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="examModalTitle">
+      <div class="modal-header">
+        <h3 class="modal-title" id="examModalTitle">Nuevo examen</h3>
+        <button type="button" class="icon-btn" id="examCloseBtn" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="examForm">
+        <div class="form-group">
+          <label class="form-label" for="examSubjectInput">Asignatura</label>
+          <input type="text" id="examSubjectInput" class="text-input" placeholder="Ej. Cálculo I" maxlength="120" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="examDateInput">Fecha</label>
+            <input type="date" id="examDateInput" class="time-input" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="examTimeInput">Horario (opcional)</label>
+            <input type="text" id="examTimeInput" class="text-input" placeholder="09:00–11:00" maxlength="40" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="examRoomInput">Aula / lugar (opcional)</label>
+          <input type="text" id="examRoomInput" class="text-input" placeholder="Ej. Aulario II, aula 104" maxlength="120" />
+        </div>
+        <p class="form-error" id="examFormError"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="examCancelBtn">Cancelar</button>
+          <button type="submit" class="btn-primary">Guardar examen</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =========================================================
+      // 1. PERSISTENCIA Y FECHAS LOCALES
+      // =========================================================
+      const STORAGE_KEYS = {
+        settings: "settings",
+        fixedTasks: "fixedTasks",
+        fixedDone: "fixedDone",
+        dailyTasks: "dailyTasks",
+        studyLog: "studyLog",
+        exams: "exams",
+        activeSession: "activeSession"
+      };
+
+      const desktopAPI =
+        window.desktopAPI && window.desktopAPI.isDesktop ? window.desktopAPI : null;
+      let desktopStore = desktopAPI ? (desktopAPI.loadDataSync() || {}) : null;
+      if (desktopStore && (typeof desktopStore !== "object" || Array.isArray(desktopStore))) {
+        desktopStore = {};
+      }
+
+      // Migración única desde localStorage si datos.json está vacío
+      if (desktopAPI && Object.keys(desktopStore).length === 0) {
+        let migrated = false;
+        for (const k of Object.values(STORAGE_KEYS)) {
+          try {
+            const raw = localStorage.getItem(k);
+            if (raw !== null) {
+              const parsed = JSON.parse(raw);
+              if (parsed !== null) {
+                desktopStore[k] = parsed;
+                migrated = true;
+              }
+            }
+          } catch {
+            // Ignorar clave inválida durante migración
+          }
+        }
+        if (migrated) {
+          desktopAPI.saveData(desktopStore);
+        }
+      }
+
+      function setDesktopFocusActive(active) {
+        if (desktopAPI && typeof desktopAPI.setFocusActive === "function") {
+          desktopAPI.setFocusActive(Boolean(active));
+        }
+      }
+
+      const WEEKDAYS_SHORT = ["L", "M", "X", "J", "V", "S", "D"];
+      const WEEKDAYS_FULL = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+      const MONTHS_LONG = [
+        "enero", "febrero", "marzo", "abril", "mayo", "junio",
+        "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+      ];
+      const MONTHS_SHORT = [
+        "ene", "feb", "mar", "abr", "may", "jun",
+        "jul", "ago", "sep", "oct", "nov", "dic"
+      ];
+
+      function safeReadStorage(key, fallback) {
+        try {
+          if (desktopAPI) {
+            if (!Object.prototype.hasOwnProperty.call(desktopStore, key)) return fallback;
+            const val = desktopStore[key];
+            return val === null || val === undefined ? fallback : JSON.parse(JSON.stringify(val));
+          }
+          const raw = localStorage.getItem(key);
+          if (raw === null) return fallback;
+          const parsed = JSON.parse(raw);
+          return parsed === null ? fallback : parsed;
+        } catch {
+          return fallback;
+        }
+      }
+
+      function safeWriteStorage(key, value) {
+        try {
+          if (desktopAPI) {
+            if (value === null) {
+              delete desktopStore[key];
+            } else {
+              desktopStore[key] = JSON.parse(JSON.stringify(value));
+            }
+            desktopAPI.saveData(desktopStore);
+            return;
+          }
+          if (value === null) {
+            localStorage.removeItem(key);
+          } else {
+            localStorage.setItem(key, JSON.stringify(value));
+          }
+        } catch {
+          // Ignorar errores de cuota o modo privado restringido
+        }
+      }
+
+      function generateId() {
+        return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+      }
+
+      function pad2(n) {
+        return String(n).padStart(2, "0");
+      }
+
+      // Claves YYYY-MM-DD siempre en hora local (nunca UTC)
+      function toLocalDateKey(date) {
+        return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+      }
+
+      function parseLocalDateKey(key) {
+        const [y, m, d] = key.split("-").map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function shiftDateKey(key, deltaDays) {
+        const d = parseLocalDateKey(key);
+        d.setDate(d.getDate() + deltaDays);
+        return toLocalDateKey(d);
+      }
+
+      // Lunes = 0 ... Domingo = 6
+      function getMondayWeekdayIndex(date) {
+        return (date.getDay() + 6) % 7;
+      }
+
+      function formatHMS(totalSeconds) {
+        const safe = Math.max(0, Math.floor(totalSeconds));
+        const h = Math.floor(safe / 3600);
+        const m = Math.floor((safe % 3600) / 60);
+        const s = safe % 60;
+        return `${h}:${pad2(m)}:${pad2(s)}`;
+      }
+
+      function formatHumanDuration(totalSeconds) {
+        const safe = Math.max(0, Math.floor(totalSeconds));
+        const totalMin = Math.floor(safe / 60);
+        const h = Math.floor(totalMin / 60);
+        const m = totalMin % 60;
+        if (h === 0 && m === 0 && safe > 0) {
+          return `${safe}s`;
+        }
+        if (h === 0) return `${m}m`;
+        if (m === 0) return `${h}h`;
+        return `${h}h ${m}m`;
+      }
+
+      function formatGoalDuration(goalMinutes) {
+        const h = Math.floor(goalMinutes / 60);
+        const m = goalMinutes % 60;
+        if (h === 0) return `${m}m`;
+        if (m === 0) return `${h}h`;
+        return `${h}h ${pad2(m)}m`;
+      }
+
+      function formatLongSpanishDate(dateKey) {
+        const d = parseLocalDateKey(dateKey);
+        const w = WEEKDAYS_FULL[getMondayWeekdayIndex(d)];
+        return `${w}, ${d.getDate()} de ${MONTHS_LONG[d.getMonth()]}`;
+      }
+
+      function formatShortSpanishDate(dateKey) {
+        const d = parseLocalDateKey(dateKey);
+        return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+      }
+
+      function timeToMinutes(hhmm) {
+        const [h, m] = hhmm.split(":").map(Number);
+        return h * 60 + m;
+      }
+
+      function diffCalendarDays(fromKey, toKey) {
+        const a = parseLocalDateKey(fromKey);
+        const b = parseLocalDateKey(toKey);
+        return Math.round((b - a) / 86400000);
+      }
+
+      // =========================================================
+      // 2. ESTADO GLOBAL DE LA APLICACIÓN
+      // =========================================================
+      const nowInit = new Date();
+      const state = {
+        todayKey: toLocalDateKey(nowInit),
+        selectedDateKey: toLocalDateKey(nowInit),
+        viewYear: nowInit.getFullYear(),
+        viewMonth: nowInit.getMonth(),
+        selectedFixedWeekday: getMondayWeekdayIndex(nowInit),
+
+        settings: Object.assign({ dailyGoalMinutes: 120 }, safeReadStorage(STORAGE_KEYS.settings, {})),
+        fixedTasks: Array.isArray(safeReadStorage(STORAGE_KEYS.fixedTasks, []))
+          ? safeReadStorage(STORAGE_KEYS.fixedTasks, [])
+          : [],
+        fixedDone: safeReadStorage(STORAGE_KEYS.fixedDone, {}),
+        dailyTasks: safeReadStorage(STORAGE_KEYS.dailyTasks, {}),
+        studyLog: safeReadStorage(STORAGE_KEYS.studyLog, {}),
+        exams: Array.isArray(safeReadStorage(STORAGE_KEYS.exams, []))
+          ? safeReadStorage(STORAGE_KEYS.exams, [])
+          : [],
+        activeSession: safeReadStorage(STORAGE_KEYS.activeSession, null),
+
+        editingFixedId: null,
+        editingExamId: null,
+        fixedModalWeekdays: new Set(),
+        draggedTaskId: null,
+        editingDailyTaskId: null
+      };
+
+      function getExamForDate(dateKey) {
+        return state.exams.find((exam) => exam.date === dateKey) || null;
+      }
+
+      function getNextUpcomingExam(fromDateKey) {
+        const sorted = state.exams
+          .filter((exam) => exam && exam.date && exam.date >= fromDateKey)
+          .sort((a, b) => a.date.localeCompare(b.date));
+        return sorted.length > 0 ? sorted[0] : null;
+      }
+
+      function saveExams() {
+        state.exams.sort((a, b) => a.date.localeCompare(b.date));
+        safeWriteStorage(STORAGE_KEYS.exams, state.exams);
+      }
+
+      if (!Number.isFinite(state.settings.dailyGoalMinutes) || state.settings.dailyGoalMinutes < 1) {
+        state.settings.dailyGoalMinutes = 120;
+      }
+
+      function getGoalSeconds() {
+        return Math.max(60, Math.round(state.settings.dailyGoalMinutes * 60));
+      }
+
+      function getStudiedSeconds(dateKey) {
+        const val = Number(state.studyLog[dateKey] || 0);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      }
+
+      function saveAllSettings() {
+        safeWriteStorage(STORAGE_KEYS.settings, state.settings);
+      }
+
+      function saveFixedTasks() {
+        safeWriteStorage(STORAGE_KEYS.fixedTasks, state.fixedTasks);
+      }
+
+      function saveFixedDone() {
+        safeWriteStorage(STORAGE_KEYS.fixedDone, state.fixedDone);
+      }
+
+      function saveDailyTasks() {
+        safeWriteStorage(STORAGE_KEYS.dailyTasks, state.dailyTasks);
+      }
+
+      function saveStudyLog() {
+        safeWriteStorage(STORAGE_KEYS.studyLog, state.studyLog);
+      }
+
+      function saveActiveSession() {
+        safeWriteStorage(STORAGE_KEYS.activeSession, state.activeSession);
+      }
+
+      // =========================================================
+      // 3. UTILIDADES DE COLOR (INTERPOLACIÓN ESCENA Y PRIORIDAD)
+      // =========================================================
+      function hexToRgb(hex) {
+        const clean = hex.replace("#", "");
+        const num = parseInt(clean, 16);
+        return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+      }
+
+      function lerpColor(hexA, hexB, t) {
+        const clamped = Math.max(0, Math.min(1, t));
+        const a = hexToRgb(hexA);
+        const b = hexToRgb(hexB);
+        const r = Math.round(a[0] + (b[0] - a[0]) * clamped);
+        const g = Math.round(a[1] + (b[1] - a[1]) * clamped);
+        const bl = Math.round(a[2] + (b[2] - a[2]) * clamped);
+        return `rgb(${r}, ${g}, ${bl})`;
+      }
+
+      function samplePaletteStop(stops, p) {
+        const t = Math.max(0, Math.min(1, p));
+        for (let i = 0; i < stops.length - 1; i++) {
+          const curr = stops[i];
+          const next = stops[i + 1];
+          if (t >= curr.p && t <= next.p) {
+            const localT = (t - curr.p) / (next.p - curr.p || 1);
+            return {
+              top: lerpColor(curr.top, next.top, localT),
+              mid: lerpColor(curr.mid, next.mid, localT),
+              bottom: lerpColor(curr.bottom, next.bottom, localT),
+              hills: curr.hills.map((c, idx) => lerpColor(c, next.hills[idx], localT)),
+              grass: lerpColor(curr.grass, next.grass, localT)
+            };
+          }
+        }
+        const last = stops[stops.length - 1];
+        return {
+          top: last.top,
+          mid: last.mid,
+          bottom: last.bottom,
+          hills: last.hills.slice(),
+          grass: last.grass
+        };
+      }
+
+      // Coral (#E87A64) -> Ámbar (#E8B362) -> Salvia (#85B48E)
+      function getPriorityColor(index, total) {
+        if (total <= 1) return "rgb(232, 122, 100)";
+        const ratio = index / (total - 1);
+        if (ratio <= 0.5) {
+          return lerpColor("#E87A64", "#E8B362", ratio * 2);
+        }
+        return lerpColor("#E8B362", "#85B48E", (ratio - 0.5) * 2);
+      }
+
+      // =========================================================
+      // 4. REFERENCIAS DEL DOM
+      // =========================================================
+      const dom = {
+        appShell: document.getElementById("appShell"),
+
+        // Izquierda: tareas fijas
+        fixedDaySubtitle: document.getElementById("fixedDaySubtitle"),
+        addFixedBtn: document.getElementById("addFixedBtn"),
+        weekdayBar: document.getElementById("weekdayBar"),
+        timelineScroll: document.getElementById("timelineScroll"),
+        timelineCanvas: document.getElementById("timelineCanvas"),
+        timelineEmptyHint: document.getElementById("timelineEmptyHint"),
+
+        // Centro: calendario y temporizador
+        calendarMonthTitle: document.getElementById("calendarMonthTitle"),
+        calTodayBtn: document.getElementById("calTodayBtn"),
+        calPrevBtn: document.getElementById("calPrevBtn"),
+        calNextBtn: document.getElementById("calNextBtn"),
+        calendarGrid: document.getElementById("calendarGrid"),
+        calendarSummaryLabel: document.getElementById("calendarSummaryLabel"),
+        calendarSummaryTime: document.getElementById("calendarSummaryTime"),
+
+        timerCircleBtn: document.getElementById("timerCircleBtn"),
+        timerRingProgress: document.getElementById("timerRingProgress"),
+        timerTimeBtn: document.getElementById("timerTimeBtn"),
+        timerGoalBtn: document.getElementById("timerGoalBtn"),
+        timerGoalLabel: document.getElementById("timerGoalLabel"),
+        timerCtaText: document.getElementById("timerCtaText"),
+
+        // Derecha: tareas diarias y exámenes
+        dailyPanelTitle: document.getElementById("dailyPanelTitle"),
+        dailyPanelSubtitle: document.getElementById("dailyPanelSubtitle"),
+        dailyExamBanner: document.getElementById("dailyExamBanner"),
+        dailyExamTime: document.getElementById("dailyExamTime"),
+        dailyExamSubject: document.getElementById("dailyExamSubject"),
+        dailyExamRoom: document.getElementById("dailyExamRoom"),
+        editExamBtn: document.getElementById("editExamBtn"),
+        deleteExamBtn: document.getElementById("deleteExamBtn"),
+        dailyProgressText: document.getElementById("dailyProgressText"),
+        dailyProgressPct: document.getElementById("dailyProgressPct"),
+        dailyProgressFill: document.getElementById("dailyProgressFill"),
+        carryoverWrap: document.getElementById("carryoverWrap"),
+        carryoverBtn: document.getElementById("carryoverBtn"),
+        dailyAddForm: document.getElementById("dailyAddForm"),
+        dailyNewInput: document.getElementById("dailyNewInput"),
+        dailyTaskList: document.getElementById("dailyTaskList"),
+        dailyEmptyState: document.getElementById("dailyEmptyState"),
+        examCountdownFooter: document.getElementById("examCountdownFooter"),
+        examCountdownBtn: document.getElementById("examCountdownBtn"),
+        examCountdownNum: document.getElementById("examCountdownNum"),
+        examCountdownUnit: document.getElementById("examCountdownUnit"),
+        examCountdownLabel: document.getElementById("examCountdownLabel"),
+        examCountdownName: document.getElementById("examCountdownName"),
+        addExamBtn: document.getElementById("addExamBtn"),
+
+        // Modo enfoque
+        focusOverlay: document.getElementById("focusOverlay"),
+        focusSky: document.getElementById("focusSky"),
+        focusSunBackdrop: document.getElementById("focusSunBackdrop"),
+        focusStars: document.getElementById("focusStars"),
+        focusSunBtn: document.getElementById("focusSunBtn"),
+        focusSunTime: document.getElementById("focusSunTime"),
+        focusSunStatus: document.getElementById("focusSunStatus"),
+        hillLayer1: document.getElementById("hillLayer1"),
+        hillLayer2: document.getElementById("hillLayer2"),
+        hillLayer3: document.getElementById("hillLayer3"),
+        hillLayer4: document.getElementById("hillLayer4"),
+        meadowGrass: document.getElementById("meadowGrass"),
+        focusExitBtn: document.getElementById("focusExitBtn"),
+        focusConfirmBackdrop: document.getElementById("focusConfirmBackdrop"),
+        focusConfirmText: document.getElementById("focusConfirmText"),
+        focusStayBtn: document.getElementById("focusStayBtn"),
+        focusLeaveBtn: document.getElementById("focusLeaveBtn"),
+        focusCompleteCard: document.getElementById("focusCompleteCard"),
+        focusCompleteTitle: document.getElementById("focusCompleteTitle"),
+        focusCompleteText: document.getElementById("focusCompleteText"),
+        focusReturnBtn: document.getElementById("focusReturnBtn"),
+
+        // Modal objetivo
+        goalModalBackdrop: document.getElementById("goalModalBackdrop"),
+        goalCloseBtn: document.getElementById("goalCloseBtn"),
+        goalCancelBtn: document.getElementById("goalCancelBtn"),
+        goalForm: document.getElementById("goalForm"),
+        goalHoursInput: document.getElementById("goalHoursInput"),
+        goalMinutesInput: document.getElementById("goalMinutesInput"),
+        goalFormError: document.getElementById("goalFormError"),
+
+        // Modal tarea fija
+        fixedModalBackdrop: document.getElementById("fixedModalBackdrop"),
+        fixedModalTitle: document.getElementById("fixedModalTitle"),
+        fixedCloseBtn: document.getElementById("fixedCloseBtn"),
+        fixedCancelBtn: document.getElementById("fixedCancelBtn"),
+        fixedForm: document.getElementById("fixedForm"),
+        fixedTitleInput: document.getElementById("fixedTitleInput"),
+        fixedStartInput: document.getElementById("fixedStartInput"),
+        fixedEndInput: document.getElementById("fixedEndInput"),
+        fixedWeekdayGrid: document.getElementById("fixedWeekdayGrid"),
+        fixedFormError: document.getElementById("fixedFormError"),
+
+        // Modal examen
+        examModalBackdrop: document.getElementById("examModalBackdrop"),
+        examModalTitle: document.getElementById("examModalTitle"),
+        examCloseBtn: document.getElementById("examCloseBtn"),
+        examCancelBtn: document.getElementById("examCancelBtn"),
+        examForm: document.getElementById("examForm"),
+        examSubjectInput: document.getElementById("examSubjectInput"),
+        examDateInput: document.getElementById("examDateInput"),
+        examTimeInput: document.getElementById("examTimeInput"),
+        examRoomInput: document.getElementById("examRoomInput"),
+        examFormError: document.getElementById("examFormError")
+      };
+
+      // =========================================================
+      // 5. CALENDARIO MENSUAL COMPACTO
+      // =========================================================
+      function renderCalendar() {
+        const monthName = MONTHS_LONG[state.viewMonth];
+        dom.calendarMonthTitle.textContent = `${monthName} ${state.viewYear}`;
+
+        const firstOfMonth = new Date(state.viewYear, state.viewMonth, 1);
+        const startOffset = getMondayWeekdayIndex(firstOfMonth);
+        const gridStart = new Date(state.viewYear, state.viewMonth, 1 - startOffset);
+
+        const goalSeconds = getGoalSeconds();
+        const fragment = document.createDocumentFragment();
+
+        for (let i = 0; i < 42; i++) {
+          const cellDate = new Date(
+            gridStart.getFullYear(),
+            gridStart.getMonth(),
+            gridStart.getDate() + i
+          );
+          const dateKey = toLocalDateKey(cellDate);
+          const isOutside = cellDate.getMonth() !== state.viewMonth;
+          const isToday = dateKey === state.todayKey;
+          const isSelected = dateKey === state.selectedDateKey;
+          const studied = getStudiedSeconds(dateKey);
+          const ratio = Math.min(1, studied / goalSeconds);
+          const completed = studied >= goalSeconds;
+          const exam = getExamForDate(dateKey);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cal-day";
+          if (isOutside) btn.classList.add("is-outside");
+          if (isToday) btn.classList.add("is-today");
+          if (exam) {
+            btn.classList.add("is-exam");
+            btn.title = exam.time ? `Examen: ${exam.subject} (${exam.time})` : `Examen: ${exam.subject}`;
+          }
+          if (isSelected) btn.classList.add("is-selected");
+          btn.dataset.dateKey = dateKey;
+          btn.setAttribute(
+            "aria-label",
+            exam
+              ? `${formatLongSpanishDate(dateKey)}, examen de ${exam.subject} (${exam.time}), ${formatHumanDuration(studied)} estudiado`
+              : `${formatLongSpanishDate(dateKey)}, ${formatHumanDuration(studied)} estudiado`
+          );
+
+          const numSpan = document.createElement("span");
+          numSpan.className = "cal-day-num";
+          numSpan.textContent = String(cellDate.getDate());
+          btn.appendChild(numSpan);
+
+          // Mini anillo SVG de progreso de estudio
+          const svgNS = "http://www.w3.org/2000/svg";
+          const svg = document.createElementNS(svgNS, "svg");
+          svg.setAttribute("viewBox", "0 0 14 14");
+          svg.setAttribute("class", "cal-mini-ring");
+          svg.setAttribute("aria-hidden", "true");
+
+          const r = 4.6;
+          const circ = 2 * Math.PI * r;
+
+          const track = document.createElementNS(svgNS, "circle");
+          track.setAttribute("cx", "7");
+          track.setAttribute("cy", "7");
+          track.setAttribute("r", String(r));
+          track.setAttribute("fill", completed ? "#7AA884" : "none");
+          track.setAttribute(
+            "stroke",
+            isSelected ? "rgba(255,253,249,0.28)" : "rgba(61,53,46,0.14)"
+          );
+          track.setAttribute("stroke-width", "1.8");
+          svg.appendChild(track);
+
+          if (ratio > 0 && !completed) {
+            const arc = document.createElementNS(svgNS, "circle");
+            arc.setAttribute("cx", "7");
+            arc.setAttribute("cy", "7");
+            arc.setAttribute("r", String(r));
+            arc.setAttribute("fill", "none");
+            arc.setAttribute("stroke", ratio >= 0.5 ? "#E8B362" : "#F4A582");
+            arc.setAttribute("stroke-width", "2");
+            arc.setAttribute("stroke-linecap", "round");
+            arc.setAttribute("stroke-dasharray", String(circ));
+            arc.setAttribute("stroke-dashoffset", String(circ * (1 - ratio)));
+            arc.setAttribute("transform", "rotate(-90 7 7)");
+            svg.appendChild(arc);
+          }
+
+          btn.appendChild(svg);
+          btn.addEventListener("click", () => {
+            state.selectedDateKey = dateKey;
+            if (cellDate.getMonth() !== state.viewMonth || cellDate.getFullYear() !== state.viewYear) {
+              state.viewMonth = cellDate.getMonth();
+              state.viewYear = cellDate.getFullYear();
+            }
+            renderCalendar();
+            renderDailyTasks();
+          });
+
+          fragment.appendChild(btn);
+        }
+
+        dom.calendarGrid.replaceChildren(fragment);
+        renderCalendarSummary();
+      }
+
+      function renderCalendarSummary() {
+        const studied = getStudiedSeconds(state.selectedDateKey);
+        const goalSeconds = getGoalSeconds();
+        const isToday = state.selectedDateKey === state.todayKey;
+        dom.calendarSummaryLabel.textContent = isToday
+          ? "Estudio de hoy"
+          : `Estudio del ${formatShortSpanishDate(state.selectedDateKey)}`;
+        dom.calendarSummaryTime.textContent = `${formatHumanDuration(studied)} de ${formatGoalDuration(state.settings.dailyGoalMinutes)}`;
+        if (studied >= goalSeconds) {
+          dom.calendarSummaryTime.textContent += " · Completado";
+        }
+      }
+
+      // =========================================================
+      // 6. TEMPORIZADOR CIRCULAR CENTRAL
+      // =========================================================
+      const RING_RADIUS = 98;
+      const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+      dom.timerRingProgress.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+
+      function renderTimerCard() {
+        const goalSeconds = getGoalSeconds();
+        const studiedToday = getStudiedSeconds(state.todayKey);
+        const remaining = Math.max(0, goalSeconds - studiedToday);
+        const progress = Math.min(1, studiedToday / goalSeconds);
+
+        dom.timerRingProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - progress));
+        dom.timerTimeBtn.textContent = formatHMS(remaining);
+        dom.timerGoalLabel.textContent = `Objetivo: ${formatGoalDuration(state.settings.dailyGoalMinutes)}`;
+
+        if (studiedToday === 0) {
+          dom.timerCtaText.textContent = "Pulsa el círculo para empezar";
+          dom.timerCtaText.classList.remove("is-complete");
+        } else if (remaining > 0) {
+          dom.timerCtaText.textContent = `Continuar · Llevas ${formatHumanDuration(studiedToday)} hoy`;
+          dom.timerCtaText.classList.remove("is-complete");
+        } else {
+          dom.timerCtaText.textContent = "¡Objetivo cumplido! Pulsa para sesión extra";
+          dom.timerCtaText.classList.add("is-complete");
+        }
+      }
+
+      // =========================================================
+      // 7. MODO ENFOQUE: ESCENA AMANECER -> ATARDECER + TEMPORIZADOR
+      // =========================================================
+      const SKY_STOPS = [
+        {
+          // Amanecer suave
+          p: 0.0,
+          top: "#7E89AE",
+          mid: "#E7A59D",
+          bottom: "#FAD9AE",
+          hills: ["#8D968A", "#778471", "#61725D", "#4E5F4B"],
+          grass: "#41523E"
+        },
+        {
+          // Mañana clara
+          p: 0.25,
+          top: "#6BAEE0",
+          mid: "#A8D8F0",
+          bottom: "#F5E4C8",
+          hills: ["#9AB895", "#81A77D", "#689368", "#507B52"],
+          grass: "#436B45"
+        },
+        {
+          // Mediodía luminoso
+          p: 0.5,
+          top: "#5BA4E3",
+          mid: "#9AD0F5",
+          bottom: "#DEF1FD",
+          hills: ["#9EC296", "#84AE7B", "#699866", "#508050"],
+          grass: "#436E43"
+        },
+        {
+          // Hora dorada
+          p: 0.78,
+          top: "#6372AA",
+          mid: "#E49C7A",
+          bottom: "#F8CE88",
+          hills: ["#919B79", "#7B8662", "#627051", "#4C5A3F"],
+          grass: "#3E4B33"
+        },
+        {
+          // Atardecer cálido-morado
+          p: 1.0,
+          top: "#3B3668",
+          mid: "#BA6080",
+          bottom: "#F18D68",
+          hills: ["#675E6E", "#544C5C", "#423C4B", "#312E3C"],
+          grass: "#272431"
+        }
+      ];
+
+      let focusRafId = null;
+      let focusHeartbeatId = null;
+      let controlsHideTimeout = null;
+      let wasPausedBeforeConfirm = false;
+      let confirmModalOpen = false;
+
+      function createStarsOnce() {
+        if (dom.focusStars.childElementCount > 0) return;
+        const fragment = document.createDocumentFragment();
+        // Posiciones pseudo-aleatorias deterministas para que luzca armónico
+        for (let i = 0; i < 48; i++) {
+          const star = document.createElement("span");
+          star.className = "star-dot";
+          const x = ((i * 37 + 13) % 96) + 2;
+          const y = ((i * 53 + 7) % 86) + 4;
+          const size = (i % 3 === 0) ? 3 : 2;
+          star.style.left = `${x}%`;
+          star.style.top = `${y}%`;
+          star.style.width = `${size}px`;
+          star.style.height = `${size}px`;
+          star.style.setProperty("--dur", `${2.8 + (i % 5) * 0.65}s`);
+          star.style.setProperty("--delay", `${-(i % 7) * 0.6}s`);
+          fragment.appendChild(star);
+        }
+        dom.focusStars.replaceChildren(fragment);
+      }
+
+      function computeSessionElapsedMs(session) {
+        if (!session) return 0;
+        if (session.completed) return session.initialRemainingSeconds * 1000;
+        const base = Number(session.elapsedBeforePause || 0);
+        if (session.pausedAt || !session.segmentStartedAt) {
+          return Math.max(0, base);
+        }
+        return Math.max(0, base + (Date.now() - session.segmentStartedAt));
+      }
+
+      function updateSceneVisuals(progress, isCompleted) {
+        if (isCompleted) {
+          dom.focusSky.style.background =
+            "linear-gradient(180deg, #111734 0%, #1E274E 54%, #313968 100%)";
+          dom.focusSunBackdrop.style.opacity = "0";
+          dom.hillLayer1.setAttribute("fill", "#27304C");
+          dom.hillLayer2.setAttribute("fill", "#202841");
+          dom.hillLayer3.setAttribute("fill", "#192036");
+          dom.hillLayer4.setAttribute("fill", "#121729");
+          dom.meadowGrass.setAttribute("fill", "#0E1221");
+          return;
+        }
+
+        const palette = samplePaletteStop(SKY_STOPS, progress);
+        dom.focusSky.style.background =
+          `linear-gradient(180deg, ${palette.top} 0%, ${palette.mid} 56%, ${palette.bottom} 100%)`;
+
+        dom.hillLayer1.setAttribute("fill", palette.hills[0]);
+        dom.hillLayer2.setAttribute("fill", palette.hills[1]);
+        dom.hillLayer3.setAttribute("fill", palette.hills[2]);
+        dom.hillLayer4.setAttribute("fill", palette.hills[3]);
+        dom.meadowGrass.setAttribute("fill", palette.grass);
+
+        // Arco solar de izquierda a derecha por encima del horizonte
+        const sunX = 14 + 72 * progress;
+        const sunY = 60 - 40 * Math.sin(Math.PI * progress);
+        dom.focusSunBtn.style.left = `${sunX}%`;
+        dom.focusSunBtn.style.top = `${sunY}%`;
+
+        dom.focusSunBackdrop.style.opacity = "1";
+        dom.focusSunBackdrop.style.background =
+          `radial-gradient(circle at ${sunX}% ${sunY}%, rgba(255, 232, 168, 0.36) 0%, rgba(255, 212, 140, 0.1) 24%, transparent 52%)`;
+      }
+
+      function playGentleChime() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const now = ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 987.77]; // Do5, Mi5, Sol5, Si5
+
+          notes.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const start = now + idx * 0.16;
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, start);
+
+            gain.gain.setValueAtTime(0.0001, start);
+            gain.gain.exponentialRampToValueAtTime(0.08, start + 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.8);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 1.9);
+          });
+
+          setTimeout(() => {
+            ctx.close().catch(() => {});
+          }, 2600);
+        } catch {
+          // Silencioso si el navegador bloquea audio sin gesto previo
+        }
+      }
+
+      function commitSessionProgressAndClear() {
+        const s = state.activeSession;
+        if (!s) return;
+
+        const elapsedMs = computeSessionElapsedMs(s);
+        const sessionSeconds = Math.min(
+          s.initialRemainingSeconds,
+          Math.floor(elapsedMs / 1000)
+        );
+        const totalForDay = s.accumulatedBeforeSession + sessionSeconds;
+        state.studyLog[s.dateKey] = Math.max(getStudiedSeconds(s.dateKey), totalForDay);
+        saveStudyLog();
+
+        state.activeSession = null;
+        saveActiveSession();
+      }
+
+      function completeActiveSession(playAudio) {
+        const s = state.activeSession;
+        if (!s || s.completed) return;
+
+        s.completed = true;
+        s.pausedAt = null;
+        s.elapsedBeforePause = s.initialRemainingSeconds * 1000;
+        const totalForDay = s.accumulatedBeforeSession + s.initialRemainingSeconds;
+        state.studyLog[s.dateKey] = Math.max(getStudiedSeconds(s.dateKey), totalForDay);
+        saveStudyLog();
+        saveActiveSession();
+
+        dom.focusOverlay.classList.remove("is-paused");
+        dom.focusOverlay.classList.add("is-completed");
+        dom.focusSunTime.textContent = "0:00:00";
+        dom.focusSunStatus.textContent = "";
+
+        if (s.isExtraSession) {
+          dom.focusCompleteTitle.textContent = "¡Sesión extra completada! 🌙";
+          dom.focusCompleteText.textContent = `Sumaste ${formatHumanDuration(s.initialRemainingSeconds)} más a tu día.`;
+        } else {
+          dom.focusCompleteTitle.textContent = "¡Objetivo de hoy cumplido! 🌙";
+          dom.focusCompleteText.textContent = "Tu tiempo de estudio ha quedado registrado en el calendario.";
+        }
+
+        updateSceneVisuals(1, true);
+        stopFocusLoop();
+        setDesktopFocusActive(false);
+        renderCalendar();
+        renderTimerCard();
+
+        if (playAudio) {
+          playGentleChime();
+        }
+      }
+
+      function tickFocusMode() {
+        const s = state.activeSession;
+        if (!s) return;
+
+        if (s.completed) {
+          updateSceneVisuals(1, true);
+          return;
+        }
+
+        const totalMs = s.initialRemainingSeconds * 1000;
+        const elapsedMs = computeSessionElapsedMs(s);
+        const remainingMs = Math.max(0, totalMs - elapsedMs);
+        const progress = totalMs > 0 ? Math.min(1, elapsedMs / totalMs) : 1;
+
+        dom.focusSunTime.textContent = formatHMS(Math.ceil(remainingMs / 1000));
+        dom.focusSunStatus.textContent = s.pausedAt ? "En pausa" : "";
+        dom.focusOverlay.classList.toggle("is-paused", Boolean(s.pausedAt));
+
+        updateSceneVisuals(progress, false);
+
+        if (remainingMs <= 0) {
+          completeActiveSession(true);
+          return;
+        }
+
+        if (!s.pausedAt) {
+          focusRafId = requestAnimationFrame(tickFocusMode);
+        }
+      }
+
+      function startFocusLoop() {
+        stopFocusLoop();
+        focusRafId = requestAnimationFrame(tickFocusMode);
+        focusHeartbeatId = setInterval(() => {
+          const s = state.activeSession;
+          if (!s || s.pausedAt || s.completed) return;
+          // Persistimos el acumulado periódico por si el navegador se cierra de golpe
+          const elapsed = computeSessionElapsedMs(s);
+          const sec = Math.min(s.initialRemainingSeconds, Math.floor(elapsed / 1000));
+          state.studyLog[s.dateKey] = Math.max(
+            getStudiedSeconds(s.dateKey),
+            s.accumulatedBeforeSession + sec
+          );
+          saveStudyLog();
+        }, 5000);
+      }
+
+      function stopFocusLoop() {
+        if (focusRafId !== null) {
+          cancelAnimationFrame(focusRafId);
+          focusRafId = null;
+        }
+        if (focusHeartbeatId !== null) {
+          clearInterval(focusHeartbeatId);
+          focusHeartbeatId = null;
+        }
+      }
+
+      function revealFocusControlsTemporarily() {
+        dom.focusOverlay.classList.add("show-controls");
+        clearTimeout(controlsHideTimeout);
+        controlsHideTimeout = setTimeout(() => {
+          if (!confirmModalOpen) {
+            dom.focusOverlay.classList.remove("show-controls");
+          }
+        }, 2000);
+      }
+
+      function enterFocusMode(isRestoring = false) {
+        createStarsOnce();
+        confirmModalOpen = false;
+        dom.focusConfirmBackdrop.classList.remove("is-open");
+        dom.focusConfirmBackdrop.setAttribute("aria-hidden", "true");
+
+        if (!isRestoring) {
+          const goalSeconds = getGoalSeconds();
+          const studiedToday = getStudiedSeconds(state.todayKey);
+          const remaining = goalSeconds - studiedToday;
+          const isExtra = remaining <= 0;
+
+          state.activeSession = {
+            dateKey: state.todayKey,
+            goalSecondsAtStart: goalSeconds,
+            initialRemainingSeconds: isExtra ? goalSeconds : remaining,
+            accumulatedBeforeSession: studiedToday,
+            elapsedBeforePause: 0,
+            segmentStartedAt: Date.now(),
+            pausedAt: null,
+            completed: false,
+            isExtraSession: isExtra
+          };
+          saveActiveSession();
+        }
+
+        const s = state.activeSession;
+        dom.focusOverlay.classList.remove("is-completed", "is-paused");
+        dom.appShell.classList.add("is-hidden-for-focus");
+        dom.focusOverlay.classList.add("is-active");
+        dom.focusOverlay.setAttribute("aria-hidden", "false");
+
+        if (s.completed) {
+          dom.focusOverlay.classList.add("is-completed");
+          setDesktopFocusActive(false);
+          updateSceneVisuals(1, true);
+        } else {
+          const totalMs = s.initialRemainingSeconds * 1000;
+          const elapsedMs = computeSessionElapsedMs(s);
+          if (elapsedMs >= totalMs) {
+            completeActiveSession(false);
+          } else {
+            setDesktopFocusActive(!s.pausedAt);
+            tickFocusMode();
+            startFocusLoop();
+          }
+        }
+        revealFocusControlsTemporarily();
+      }
+
+      function pauseActiveSession() {
+        const s = state.activeSession;
+        if (!s || s.pausedAt || s.completed) return;
+        s.elapsedBeforePause = computeSessionElapsedMs(s);
+        s.pausedAt = Date.now();
+        s.segmentStartedAt = null;
+        saveActiveSession();
+        stopFocusLoop();
+        setDesktopFocusActive(false);
+        tickFocusMode();
+      }
+
+      function resumeActiveSession() {
+        const s = state.activeSession;
+        if (!s || !s.pausedAt || s.completed) return;
+        s.pausedAt = null;
+        s.segmentStartedAt = Date.now();
+        saveActiveSession();
+        setDesktopFocusActive(true);
+        startFocusLoop();
+      }
+
+      function togglePauseFocus() {
+        const s = state.activeSession;
+        if (!s || s.completed || confirmModalOpen) return;
+        if (s.pausedAt) {
+          resumeActiveSession();
+        } else {
+          pauseActiveSession();
+        }
+      }
+
+      function openExitConfirm() {
+        const s = state.activeSession;
+        if (!s || s.completed || confirmModalOpen) return;
+        confirmModalOpen = true;
+        wasPausedBeforeConfirm = Boolean(s.pausedAt);
+        if (!wasPausedBeforeConfirm) {
+          pauseActiveSession();
+        }
+        const elapsedSec = Math.floor(computeSessionElapsedMs(s) / 1000);
+        dom.focusConfirmText.textContent = elapsedSec > 0
+          ? `Se guardará tu progreso (${formatHumanDuration(elapsedSec)} en esta sesión).`
+          : "Aún no ha transcurrido tiempo en esta sesión.";
+        dom.focusConfirmBackdrop.classList.add("is-open");
+        dom.focusConfirmBackdrop.setAttribute("aria-hidden", "false");
+        dom.focusStayBtn.focus();
+      }
+
+      function closeExitConfirm(resumeIfNeeded) {
+        confirmModalOpen = false;
+        dom.focusConfirmBackdrop.classList.remove("is-open");
+        dom.focusConfirmBackdrop.setAttribute("aria-hidden", "true");
+        if (resumeIfNeeded && !wasPausedBeforeConfirm) {
+          resumeActiveSession();
+        }
+      }
+
+      function exitFocusMode() {
+        stopFocusLoop();
+        setDesktopFocusActive(false);
+        clearTimeout(controlsHideTimeout);
+        confirmModalOpen = false;
+        dom.focusConfirmBackdrop.classList.remove("is-open");
+        dom.focusConfirmBackdrop.setAttribute("aria-hidden", "true");
+
+        if (state.activeSession && !state.activeSession.completed) {
+          commitSessionProgressAndClear();
+        } else {
+          state.activeSession = null;
+          saveActiveSession();
+        }
+
+        dom.focusOverlay.classList.remove("is-active", "is-completed", "is-paused", "show-controls");
+        dom.focusOverlay.setAttribute("aria-hidden", "true");
+        dom.appShell.classList.remove("is-hidden-for-focus");
+
+        renderCalendar();
+        renderTimerCard();
+      }
+
+      // =========================================================
+      // 8. LATERAL IZQUIERDO: TAREAS FIJAS SEMANALES
+      // =========================================================
+      const HOUR_HEIGHT = 56;
+
+      function renderWeekdaySelector() {
+        const todayWd = getMondayWeekdayIndex(new Date());
+        const fragment = document.createDocumentFragment();
+
+        WEEKDAYS_SHORT.forEach((letter, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "weekday-pill";
+          if (idx === state.selectedFixedWeekday) btn.classList.add("is-selected");
+          if (idx === todayWd) btn.classList.add("is-today");
+          btn.textContent = letter;
+          btn.setAttribute("role", "tab");
+          btn.setAttribute("aria-selected", String(idx === state.selectedFixedWeekday));
+          btn.setAttribute("aria-label", WEEKDAYS_FULL[idx]);
+          btn.addEventListener("click", () => {
+            state.selectedFixedWeekday = idx;
+            renderWeekdaySelector();
+            renderFixedTimeline();
+          });
+          fragment.appendChild(btn);
+        });
+
+        dom.weekdayBar.replaceChildren(fragment);
+        const isTodayWd = state.selectedFixedWeekday === todayWd;
+        dom.fixedDaySubtitle.textContent = isTodayWd
+          ? `${WEEKDAYS_FULL[todayWd]} (hoy) · Horario fijo`
+          : `${WEEKDAYS_FULL[state.selectedFixedWeekday]} · Horario fijo`;
+      }
+
+      function layoutOverlappingTasks(items) {
+        // Asignar carriles horizontales cuando dos tareas fijas se solapan en el tiempo
+        const sorted = items.slice().sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+        const laneEnds = [];
+        const placed = sorted.map((item) => {
+          let lane = laneEnds.findIndex((endMin) => endMin <= item.startMin);
+          if (lane === -1) {
+            lane = laneEnds.length;
+            laneEnds.push(item.endMin);
+          } else {
+            laneEnds[lane] = item.endMin;
+          }
+          return { ...item, lane };
+        });
+
+        return placed.map((item) => {
+          let maxLane = item.lane;
+          for (const other of placed) {
+            if (other.startMin < item.endMin && item.startMin < other.endMin) {
+              if (other.lane > maxLane) maxLane = other.lane;
+            }
+          }
+          return { ...item, totalLanes: maxLane + 1 };
+        });
+      }
+
+      function renderFixedTimeline(autoScrollToNow = false) {
+        const wd = state.selectedFixedWeekday;
+        const todayWd = getMondayWeekdayIndex(new Date());
+        const viewingToday = wd === todayWd;
+        const doneSet = new Set(state.fixedDone[state.todayKey] || []);
+
+        const dayTasks = state.fixedTasks
+          .filter((t) => Array.isArray(t.weekdays) && t.weekdays.includes(wd))
+          .map((t) => {
+            const startMin = timeToMinutes(t.start);
+            const endMin = t.end ? timeToMinutes(t.end) : startMin + 45;
+            return {
+              task: t,
+              startMin,
+              endMin: Math.max(startMin + 25, endMin)
+            };
+          });
+
+        let startHour = 6;
+        let endHour = 23;
+        for (const item of dayTasks) {
+          startHour = Math.min(startHour, Math.floor(item.startMin / 60));
+          endHour = Math.max(endHour, Math.ceil(item.endMin / 60));
+        }
+
+        const totalHours = endHour - startHour;
+        dom.timelineCanvas.innerHTML = "";
+        dom.timelineCanvas.style.height = `${totalHours * HOUR_HEIGHT}px`;
+
+        for (let h = startHour; h < endHour; h++) {
+          const row = document.createElement("div");
+          row.className = "timeline-hour-row";
+          const label = document.createElement("span");
+          label.className = "timeline-hour-label";
+          label.textContent = `${pad2(h)}:00`;
+          row.appendChild(label);
+          dom.timelineCanvas.appendChild(row);
+        }
+
+        // Línea de la hora actual cuando vemos el día de hoy
+        const now = new Date();
+        const nowMinutes = now.getHours() * 60 + now.getMinutes();
+        if (viewingToday && nowMinutes >= startHour * 60 && nowMinutes <= endHour * 60) {
+          const nowLine = document.createElement("div");
+          nowLine.className = "timeline-now-line";
+          const topPx = ((nowMinutes - startHour * 60) / 60) * HOUR_HEIGHT;
+          nowLine.style.top = `${topPx}px`;
+          nowLine.setAttribute("aria-label", `Hora actual: ${pad2(now.getHours())}:${pad2(now.getMinutes())}`);
+          dom.timelineCanvas.appendChild(nowLine);
+
+          if (autoScrollToNow) {
+            requestAnimationFrame(() => {
+              dom.timelineScroll.scrollTop = Math.max(0, topPx - 120);
+            });
+          }
+        }
+
+        dom.timelineEmptyHint.hidden = dayTasks.length > 0;
+
+        const placed = layoutOverlappingTasks(dayTasks);
+        for (const item of placed) {
+          const t = item.task;
+          const isDoneToday = viewingToday && doneSet.has(t.id);
+          const topPx = ((item.startMin - startHour * 60) / 60) * HOUR_HEIGHT;
+          const rawHeight = t.end
+            ? ((item.endMin - item.startMin) / 60) * HOUR_HEIGHT
+            : 44;
+          const heightPx = Math.max(36, rawHeight - 2);
+
+          const block = document.createElement("div");
+          block.className = "fixed-task-block";
+          if (isDoneToday) block.classList.add("is-done");
+          block.style.top = `${topPx + 1}px`;
+          block.style.height = `${heightPx}px`;
+
+          const widthPct = 100 / item.totalLanes;
+          block.style.left = `calc(${item.lane * widthPct}% + 6px)`;
+          block.style.width = `calc(${widthPct}% - 10px)`;
+
+          if (viewingToday) {
+            const checkBtn = document.createElement("button");
+            checkBtn.type = "button";
+            checkBtn.className = "fixed-check-btn";
+            checkBtn.setAttribute(
+              "aria-label",
+              isDoneToday ? `Desmarcar ${t.title}` : `Marcar ${t.title} como hecha hoy`
+            );
+            if (isDoneToday) {
+              checkBtn.innerHTML =
+                '<svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            }
+            checkBtn.addEventListener("click", () => toggleFixedTaskDone(t.id));
+            block.appendChild(checkBtn);
+          }
+
+          const content = document.createElement("div");
+          content.className = "fixed-task-content";
+
+          const titleEl = document.createElement("div");
+          titleEl.className = "fixed-task-title";
+          titleEl.textContent = t.title;
+          content.appendChild(titleEl);
+
+          const timeEl = document.createElement("div");
+          timeEl.className = "fixed-task-time";
+          timeEl.textContent = t.end ? `${t.start} – ${t.end}` : t.start;
+          content.appendChild(timeEl);
+
+          block.appendChild(content);
+
+          const actions = document.createElement("div");
+          actions.className = "fixed-task-actions";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "mini-action-btn";
+          editBtn.textContent = "✎";
+          editBtn.setAttribute("aria-label", `Editar ${t.title}`);
+          editBtn.addEventListener("click", () => openFixedModal(t));
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "mini-action-btn is-danger";
+          delBtn.textContent = "×";
+          delBtn.setAttribute("aria-label", `Eliminar ${t.title}`);
+          delBtn.addEventListener("click", () => deleteFixedTask(t.id));
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+          block.appendChild(actions);
+
+          dom.timelineCanvas.appendChild(block);
+        }
+      }
+
+      function toggleFixedTaskDone(taskId) {
+        const list = state.fixedDone[state.todayKey] || [];
+        const idx = list.indexOf(taskId);
+        if (idx === -1) {
+          list.push(taskId);
+        } else {
+          list.splice(idx, 1);
+        }
+        state.fixedDone[state.todayKey] = list;
+        saveFixedDone();
+        renderFixedTimeline();
+      }
+
+      function deleteFixedTask(taskId) {
+        state.fixedTasks = state.fixedTasks.filter((t) => t.id !== taskId);
+        saveFixedTasks();
+        renderFixedTimeline();
+      }
+
+      // =========================================================
+      // 9. LATERAL DERECHO: TAREAS DEL DÍA Y PRIORIDAD
+      // =========================================================
+      function getDailyListFor(dateKey) {
+        return Array.isArray(state.dailyTasks[dateKey]) ? state.dailyTasks[dateKey] : [];
+      }
+
+      function getPendingFromPreviousDay(dateKey) {
+        const prevKey = shiftDateKey(dateKey, -1);
+        const prevList = getDailyListFor(prevKey);
+        const currList = getDailyListFor(dateKey);
+
+        const existingSourceIds = new Set(currList.map((t) => t.sourceId).filter(Boolean));
+        const existingTitles = new Set(currList.map((t) => t.title.trim().toLowerCase()));
+
+        return prevList.filter((t) => {
+          if (t.done) return false;
+          if (existingSourceIds.has(t.id)) return false;
+          if (existingTitles.has(t.title.trim().toLowerCase())) return false;
+          return true;
+        });
+      }
+
+      function clearDropMarkers() {
+        dom.dailyTaskList.querySelectorAll(".daily-task-item").forEach((el) => {
+          el.classList.remove("drop-before", "drop-after");
+        });
+      }
+
+      function reorderDailyTask(draggedId, targetId, insertAfter) {
+        if (!draggedId || !targetId || draggedId === targetId) return;
+        const list = getDailyListFor(state.selectedDateKey).slice();
+        const fromIdx = list.findIndex((t) => t.id === draggedId);
+        if (fromIdx === -1) return;
+
+        const [moved] = list.splice(fromIdx, 1);
+        let toIdx = list.findIndex((t) => t.id === targetId);
+        if (toIdx === -1) {
+          list.push(moved);
+        } else {
+          if (insertAfter) toIdx += 1;
+          list.splice(toIdx, 0, moved);
+        }
+
+        state.dailyTasks[state.selectedDateKey] = list;
+        saveDailyTasks();
+        renderDailyTasks();
+      }
+
+      function renderDailyTasks() {
+        const dateKey = state.selectedDateKey;
+        const isToday = dateKey === state.todayKey;
+
+        dom.dailyPanelTitle.textContent = formatLongSpanishDate(dateKey);
+        dom.dailyPanelSubtitle.textContent = isToday
+          ? "Hoy · Arrastra para cambiar prioridad"
+          : "Arrastra para cambiar prioridad";
+
+        const examForDay = getExamForDate(dateKey);
+        if (examForDay) {
+          dom.dailyExamBanner.hidden = false;
+          dom.dailyExamTime.textContent = examForDay.time;
+          dom.dailyExamSubject.textContent = examForDay.subject;
+          dom.dailyExamRoom.textContent = examForDay.room;
+        } else {
+          dom.dailyExamBanner.hidden = true;
+        }
+
+        const list = getDailyListFor(dateKey);
+        const total = list.length;
+        const doneCount = list.filter((t) => t.done).length;
+        const pct = total === 0 ? 0 : Math.round((doneCount / total) * 100);
+
+        dom.dailyProgressText.textContent = `${doneCount} de ${total} completadas`;
+        dom.dailyProgressPct.textContent = `${pct}%`;
+        dom.dailyProgressFill.style.width = `${pct}%`;
+
+        // Botón discreto para traer pendientes del día anterior
+        const pendingYesterday = getPendingFromPreviousDay(dateKey);
+        if (pendingYesterday.length > 0) {
+          dom.carryoverWrap.hidden = false;
+          dom.carryoverBtn.textContent = `Traer pendientes de ayer (${pendingYesterday.length})`;
+        } else {
+          dom.carryoverWrap.hidden = true;
+        }
+
+        dom.dailyEmptyState.hidden = total > 0;
+        const fragment = document.createDocumentFragment();
+
+        list.forEach((task, index) => {
+          const li = document.createElement("li");
+          li.className = "daily-task-item";
+          if (task.done) li.classList.add("is-done");
+          li.dataset.id = task.id;
+          const isEditing = state.editingDailyTaskId === task.id;
+          li.draggable = !isEditing;
+
+          const priorityColor = getPriorityColor(index, total);
+          li.style.setProperty("--priority-color", priorityColor);
+
+          const bar = document.createElement("span");
+          bar.className = "priority-bar";
+          bar.setAttribute("aria-hidden", "true");
+          li.appendChild(bar);
+
+          const handle = document.createElement("span");
+          handle.className = "drag-handle";
+          handle.textContent = "⋮⋮";
+          handle.title = "Arrastrar para reordenar";
+          handle.setAttribute("aria-hidden", "true");
+          li.appendChild(handle);
+
+          const checkBtn = document.createElement("button");
+          checkBtn.type = "button";
+          checkBtn.className = "task-check-btn";
+          checkBtn.setAttribute(
+            "aria-label",
+            task.done ? `Marcar "${task.title}" como pendiente` : `Marcar "${task.title}" como completada`
+          );
+          if (task.done) {
+            checkBtn.innerHTML =
+              '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          }
+          checkBtn.addEventListener("click", () => toggleDailyTaskDone(task.id));
+          li.appendChild(checkBtn);
+
+          if (isEditing) {
+            const editInput = document.createElement("input");
+            editInput.type = "text";
+            editInput.className = "task-edit-input";
+            editInput.value = task.title;
+            editInput.maxLength = 140;
+            editInput.setAttribute("aria-label", "Editar título de tarea");
+
+            let committed = false;
+            const commit = (save) => {
+              if (committed) return;
+              committed = true;
+              const trimmed = editInput.value.trim();
+              if (save && trimmed) {
+                task.title = trimmed;
+                saveDailyTasks();
+              }
+              state.editingDailyTaskId = null;
+              renderDailyTasks();
+            };
+
+            editInput.addEventListener("keydown", (e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commit(true);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                commit(false);
+              }
+            });
+            editInput.addEventListener("blur", () => commit(true));
+            li.appendChild(editInput);
+
+            requestAnimationFrame(() => {
+              editInput.focus();
+              editInput.select();
+            });
+          } else {
+            const titleSpan = document.createElement("span");
+            titleSpan.className = "task-title";
+            titleSpan.textContent = task.title;
+            titleSpan.title = "Doble clic para editar";
+            titleSpan.addEventListener("dblclick", () => {
+              state.editingDailyTaskId = task.id;
+              renderDailyTasks();
+            });
+            li.appendChild(titleSpan);
+          }
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "task-delete-btn";
+          delBtn.textContent = "×";
+          delBtn.setAttribute("aria-label", `Eliminar "${task.title}"`);
+          delBtn.addEventListener("click", () => deleteDailyTask(task.id));
+          li.appendChild(delBtn);
+
+          // Eventos nativos HTML5 Drag & Drop
+          li.addEventListener("dragstart", (e) => {
+            if (state.editingDailyTaskId === task.id) {
+              e.preventDefault();
+              return;
+            }
+            state.draggedTaskId = task.id;
+            li.classList.add("is-dragging");
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", task.id);
+            }
+          });
+
+          li.addEventListener("dragend", () => {
+            state.draggedTaskId = null;
+            li.classList.remove("is-dragging");
+            clearDropMarkers();
+          });
+
+          li.addEventListener("dragover", (e) => {
+            if (!state.draggedTaskId || state.draggedTaskId === task.id) return;
+            e.preventDefault();
+            clearDropMarkers();
+            const rect = li.getBoundingClientRect();
+            const isAfter = e.clientY > rect.top + rect.height / 2;
+            li.classList.add(isAfter ? "drop-after" : "drop-before");
+          });
+
+          li.addEventListener("drop", (e) => {
+            e.preventDefault();
+            const draggedId = state.draggedTaskId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
+            if (!draggedId || draggedId === task.id) {
+              clearDropMarkers();
+              return;
+            }
+            const rect = li.getBoundingClientRect();
+            const insertAfter = e.clientY > rect.top + rect.height / 2;
+            clearDropMarkers();
+            reorderDailyTask(draggedId, task.id, insertAfter);
+          });
+
+          fragment.appendChild(li);
+        });
+
+        dom.dailyTaskList.replaceChildren(fragment);
+      }
+
+      function addDailyTask(title) {
+        const clean = title.trim();
+        if (!clean) return;
+        const list = getDailyListFor(state.selectedDateKey).slice();
+        list.push({ id: generateId(), title: clean, done: false });
+        state.dailyTasks[state.selectedDateKey] = list;
+        saveDailyTasks();
+        renderDailyTasks();
+      }
+
+      function toggleDailyTaskDone(taskId) {
+        const list = getDailyListFor(state.selectedDateKey).slice();
+        const target = list.find((t) => t.id === taskId);
+        if (!target) return;
+        target.done = !target.done;
+        state.dailyTasks[state.selectedDateKey] = list;
+        saveDailyTasks();
+        renderDailyTasks();
+      }
+
+      function deleteDailyTask(taskId) {
+        const list = getDailyListFor(state.selectedDateKey).filter((t) => t.id !== taskId);
+        state.dailyTasks[state.selectedDateKey] = list;
+        saveDailyTasks();
+        renderDailyTasks();
+      }
+
+      function importPendingFromYesterday() {
+        const pending = getPendingFromPreviousDay(state.selectedDateKey);
+        if (pending.length === 0) return;
+        const curr = getDailyListFor(state.selectedDateKey).slice();
+        for (const item of pending) {
+          curr.push({
+            id: generateId(),
+            title: item.title,
+            done: false,
+            sourceId: item.id
+          });
+        }
+        state.dailyTasks[state.selectedDateKey] = curr;
+        saveDailyTasks();
+        renderDailyTasks();
+      }
+
+      // =========================================================
+      // 10. MODALES (OBJETIVO Y TAREA FIJA)
+      // =========================================================
+      function openGoalModal() {
+        const totalMin = state.settings.dailyGoalMinutes;
+        dom.goalHoursInput.value = String(Math.floor(totalMin / 60));
+        dom.goalMinutesInput.value = String(totalMin % 60);
+        dom.goalFormError.textContent = "";
+        dom.goalModalBackdrop.classList.add("is-open");
+        dom.goalModalBackdrop.setAttribute("aria-hidden", "false");
+        dom.goalHoursInput.focus();
+      }
+
+      function closeGoalModal() {
+        dom.goalModalBackdrop.classList.remove("is-open");
+        dom.goalModalBackdrop.setAttribute("aria-hidden", "true");
+      }
+
+      function renderFixedWeekdayToggles() {
+        const fragment = document.createDocumentFragment();
+        WEEKDAYS_SHORT.forEach((letter, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "weekday-toggle-btn";
+          if (state.fixedModalWeekdays.has(idx)) btn.classList.add("is-active");
+          btn.textContent = letter;
+          btn.setAttribute("aria-pressed", String(state.fixedModalWeekdays.has(idx)));
+          btn.setAttribute("aria-label", WEEKDAYS_FULL[idx]);
+          btn.addEventListener("click", () => {
+            if (state.fixedModalWeekdays.has(idx)) {
+              state.fixedModalWeekdays.delete(idx);
+            } else {
+              state.fixedModalWeekdays.add(idx);
+            }
+            renderFixedWeekdayToggles();
+          });
+          fragment.appendChild(btn);
+        });
+        dom.fixedWeekdayGrid.replaceChildren(fragment);
+      }
+
+      function openFixedModal(task = null) {
+        dom.fixedFormError.textContent = "";
+        if (task) {
+          state.editingFixedId = task.id;
+          dom.fixedModalTitle.textContent = "Editar tarea fija";
+          dom.fixedTitleInput.value = task.title;
+          dom.fixedStartInput.value = task.start;
+          dom.fixedEndInput.value = task.end || "";
+          state.fixedModalWeekdays = new Set(task.weekdays || []);
+        } else {
+          state.editingFixedId = null;
+          dom.fixedModalTitle.textContent = "Nueva tarea fija";
+          dom.fixedTitleInput.value = "";
+          dom.fixedStartInput.value = "09:00";
+          dom.fixedEndInput.value = "";
+          state.fixedModalWeekdays = new Set([state.selectedFixedWeekday]);
+        }
+        renderFixedWeekdayToggles();
+        dom.fixedModalBackdrop.classList.add("is-open");
+        dom.fixedModalBackdrop.setAttribute("aria-hidden", "false");
+        dom.fixedTitleInput.focus();
+      }
+
+      function closeFixedModal() {
+        dom.fixedModalBackdrop.classList.remove("is-open");
+        dom.fixedModalBackdrop.setAttribute("aria-hidden", "true");
+      }
+
+      function openExamModal(exam = null) {
+        dom.examFormError.textContent = "";
+        if (exam) {
+          state.editingExamId = exam.id || exam.date;
+          dom.examModalTitle.textContent = "Editar examen";
+          dom.examSubjectInput.value = exam.subject || "";
+          dom.examDateInput.value = exam.date || state.selectedDateKey;
+          dom.examTimeInput.value = exam.time || "";
+          dom.examRoomInput.value = exam.room || "";
+        } else {
+          state.editingExamId = null;
+          dom.examModalTitle.textContent = "Nuevo examen";
+          dom.examSubjectInput.value = "";
+          dom.examDateInput.value = state.selectedDateKey;
+          dom.examTimeInput.value = "";
+          dom.examRoomInput.value = "";
+        }
+        dom.examModalBackdrop.classList.add("is-open");
+        dom.examModalBackdrop.setAttribute("aria-hidden", "false");
+        dom.examSubjectInput.focus();
+      }
+
+      function closeExamModal() {
+        dom.examModalBackdrop.classList.remove("is-open");
+        dom.examModalBackdrop.setAttribute("aria-hidden", "true");
+      }
+
+      // =========================================================
+      // 11. EVENTOS E INICIALIZACIÓN
+      // =========================================================
+      function bindEvents() {
+        // Navegación del calendario
+        dom.calPrevBtn.addEventListener("click", () => {
+          state.viewMonth -= 1;
+          if (state.viewMonth < 0) {
+            state.viewMonth = 11;
+            state.viewYear -= 1;
+          }
+          renderCalendar();
+        });
+
+        dom.calNextBtn.addEventListener("click", () => {
+          state.viewMonth += 1;
+          if (state.viewMonth > 11) {
+            state.viewMonth = 0;
+            state.viewYear += 1;
+          }
+          renderCalendar();
+        });
+
+        dom.calTodayBtn.addEventListener("click", () => {
+          const now = new Date();
+          state.todayKey = toLocalDateKey(now);
+          state.selectedDateKey = state.todayKey;
+          state.viewYear = now.getFullYear();
+          state.viewMonth = now.getMonth();
+          renderCalendar();
+          renderDailyTasks();
+          renderTimerCard();
+        });
+
+        // Temporizador circular y modal de objetivo
+        dom.timerCircleBtn.addEventListener("click", () => enterFocusMode(false));
+
+        dom.timerTimeBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openGoalModal();
+        });
+
+        dom.timerGoalBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openGoalModal();
+        });
+
+        dom.goalCloseBtn.addEventListener("click", closeGoalModal);
+        dom.goalCancelBtn.addEventListener("click", closeGoalModal);
+        dom.goalModalBackdrop.addEventListener("click", (e) => {
+          if (e.target === dom.goalModalBackdrop) closeGoalModal();
+        });
+
+        document.querySelectorAll(".goal-preset-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const mins = Number(btn.dataset.minutes);
+            dom.goalHoursInput.value = String(Math.floor(mins / 60));
+            dom.goalMinutesInput.value = String(mins % 60);
+            dom.goalFormError.textContent = "";
+          });
+        });
+
+        dom.goalForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const h = parseInt(dom.goalHoursInput.value || "0", 10);
+          const m = parseInt(dom.goalMinutesInput.value || "0", 10);
+          if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 12 || m < 0 || m > 59) {
+            dom.goalFormError.textContent = "Introduce horas (0–12) y minutos (0–59) válidos.";
+            return;
+          }
+          const totalMinutes = h * 60 + m;
+          if (totalMinutes < 1) {
+            dom.goalFormError.textContent = "El objetivo debe ser de al menos 1 minuto.";
+            return;
+          }
+          state.settings.dailyGoalMinutes = totalMinutes;
+          saveAllSettings();
+          closeGoalModal();
+          renderCalendar();
+          renderTimerCard();
+        });
+
+        // Tareas fijas
+        dom.addFixedBtn.addEventListener("click", () => openFixedModal(null));
+        dom.fixedCloseBtn.addEventListener("click", closeFixedModal);
+        dom.fixedCancelBtn.addEventListener("click", closeFixedModal);
+        dom.fixedModalBackdrop.addEventListener("click", (e) => {
+          if (e.target === dom.fixedModalBackdrop) closeFixedModal();
+        });
+
+        dom.fixedForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const title = dom.fixedTitleInput.value.trim();
+          const start = dom.fixedStartInput.value;
+          const end = dom.fixedEndInput.value || null;
+          const weekdays = Array.from(state.fixedModalWeekdays).sort((a, b) => a - b);
+
+          if (!title) {
+            dom.fixedFormError.textContent = "Escribe un nombre para la tarea.";
+            return;
+          }
+          if (!start) {
+            dom.fixedFormError.textContent = "Elige una hora de inicio.";
+            return;
+          }
+          if (end && timeToMinutes(end) <= timeToMinutes(start)) {
+            dom.fixedFormError.textContent = "La hora de fin debe ser posterior a la de inicio.";
+            return;
+          }
+          if (weekdays.length === 0) {
+            dom.fixedFormError.textContent = "Selecciona al menos un día de la semana.";
+            return;
+          }
+
+          if (state.editingFixedId) {
+            const idx = state.fixedTasks.findIndex((t) => t.id === state.editingFixedId);
+            if (idx !== -1) {
+              state.fixedTasks[idx] = { id: state.editingFixedId, title, start, end, weekdays };
+            }
+          } else {
+            state.fixedTasks.push({ id: generateId(), title, start, end, weekdays });
+          }
+
+          saveFixedTasks();
+          closeFixedModal();
+          renderFixedTimeline();
+        });
+
+        // Tareas diarias
+        dom.dailyAddForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          addDailyTask(dom.dailyNewInput.value);
+          dom.dailyNewInput.value = "";
+        });
+
+        dom.carryoverBtn.addEventListener("click", importPendingFromYesterday);
+
+        dom.examCountdownBtn.addEventListener("click", () => {
+          const nextExam = getNextUpcomingExam(state.todayKey);
+          if (!nextExam) {
+            openExamModal(null);
+            return;
+          }
+          const d = parseLocalDateKey(nextExam.date);
+          state.viewYear = d.getFullYear();
+          state.viewMonth = d.getMonth();
+          state.selectedDateKey = nextExam.date;
+          renderCalendar();
+          renderDailyTasks();
+        });
+
+        dom.addExamBtn.addEventListener("click", () => openExamModal(null));
+
+        dom.editExamBtn.addEventListener("click", () => {
+          const exam = getExamForDate(state.selectedDateKey);
+          if (exam) openExamModal(exam);
+        });
+
+        dom.deleteExamBtn.addEventListener("click", () => {
+          const exam = getExamForDate(state.selectedDateKey);
+          if (!exam) return;
+          state.exams = state.exams.filter((e) => e !== exam);
+          saveExams();
+          renderCalendar();
+          renderDailyTasks();
+          renderExamCountdown();
+        });
+
+        dom.examCloseBtn.addEventListener("click", closeExamModal);
+        dom.examCancelBtn.addEventListener("click", closeExamModal);
+        dom.examModalBackdrop.addEventListener("click", (e) => {
+          if (e.target === dom.examModalBackdrop) closeExamModal();
+        });
+
+        dom.examForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const subject = dom.examSubjectInput.value.trim();
+          const date = dom.examDateInput.value;
+          const time = dom.examTimeInput.value.trim();
+          const room = dom.examRoomInput.value.trim();
+
+          if (!subject) {
+            dom.examFormError.textContent = "Escribe el nombre de la asignatura.";
+            return;
+          }
+          if (!date) {
+            dom.examFormError.textContent = "Selecciona una fecha.";
+            return;
+          }
+
+          if (state.editingExamId) {
+            const idx = state.exams.findIndex(
+              (item) => (item.id || item.date) === state.editingExamId
+            );
+            if (idx !== -1) {
+              state.exams[idx] = {
+                id: state.exams[idx].id || generateId(),
+                date,
+                subject,
+                time,
+                room
+              };
+            }
+          } else {
+            state.exams.push({ id: generateId(), date, subject, time, room });
+          }
+
+          saveExams();
+          closeExamModal();
+          const d = parseLocalDateKey(date);
+          state.viewYear = d.getFullYear();
+          state.viewMonth = d.getMonth();
+          state.selectedDateKey = date;
+          renderCalendar();
+          renderDailyTasks();
+          renderExamCountdown();
+        });
+
+        // Controles del modo enfoque
+        dom.focusSunBtn.addEventListener("click", togglePauseFocus);
+        dom.focusExitBtn.addEventListener("click", openExitConfirm);
+        dom.focusStayBtn.addEventListener("click", () => closeExitConfirm(true));
+        dom.focusLeaveBtn.addEventListener("click", exitFocusMode);
+        dom.focusReturnBtn.addEventListener("click", exitFocusMode);
+
+        dom.focusOverlay.addEventListener("mousemove", revealFocusControlsTemporarily);
+        dom.focusOverlay.addEventListener("mousedown", revealFocusControlsTemporarily);
+
+        // Tecla Escape global (modales o modo enfoque)
+        document.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape") return;
+          if (dom.goalModalBackdrop.classList.contains("is-open")) {
+            closeGoalModal();
+            return;
+          }
+          if (dom.fixedModalBackdrop.classList.contains("is-open")) {
+            closeFixedModal();
+            return;
+          }
+          if (dom.examModalBackdrop.classList.contains("is-open")) {
+            closeExamModal();
+            return;
+          }
+          if (state.activeSession && dom.focusOverlay.classList.contains("is-active")) {
+            if (state.activeSession.completed) {
+              exitFocusMode();
+            } else if (confirmModalOpen) {
+              closeExitConfirm(true);
+            } else {
+              openExitConfirm();
+            }
+          }
+        });
+
+        // Sincronización precisa al volver de pestaña en segundo plano o cambio de día
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState !== "visible") return;
+          const freshToday = toLocalDateKey(new Date());
+          if (freshToday !== state.todayKey) {
+            state.todayKey = freshToday;
+            renderCalendar();
+            renderTimerCard();
+            renderWeekdaySelector();
+            renderFixedTimeline();
+            renderDailyTasks();
+            renderExamCountdown();
+          }
+          if (state.activeSession && !state.activeSession.completed) {
+            tickFocusMode();
+          }
+        });
+
+        // Actualizar línea de hora actual y cambio de medianoche cada minuto
+        setInterval(() => {
+          const freshToday = toLocalDateKey(new Date());
+          if (freshToday !== state.todayKey) {
+            state.todayKey = freshToday;
+            renderCalendar();
+            renderTimerCard();
+            renderWeekdaySelector();
+            renderDailyTasks();
+            renderExamCountdown();
+          }
+          renderFixedTimeline();
+        }, 60000);
+
+        // Volcar guardado síncrono al cerrar la ventana de escritorio
+        if (desktopAPI) {
+          window.addEventListener("beforeunload", () => {
+            if (state.activeSession && !state.activeSession.completed) {
+              const s = state.activeSession;
+              const elapsed = computeSessionElapsedMs(s);
+              const sec = Math.min(s.initialRemainingSeconds, Math.floor(elapsed / 1000));
+              state.studyLog[s.dateKey] = Math.max(
+                getStudiedSeconds(s.dateKey),
+                s.accumulatedBeforeSession + sec
+              );
+              desktopStore[STORAGE_KEYS.studyLog] = JSON.parse(JSON.stringify(state.studyLog));
+            }
+            desktopAPI.saveDataSync(desktopStore);
+          });
+        }
+      }
+
+      function renderExamCountdown() {
+        const nextExam = getNextUpcomingExam(state.todayKey);
+        if (!nextExam) {
+          dom.examCountdownNum.textContent = "+";
+          dom.examCountdownUnit.textContent = "nuevo";
+          dom.examCountdownLabel.textContent = "Sin próximos exámenes";
+          dom.examCountdownName.textContent = "Pulsa para añadir un examen";
+          dom.examCountdownBtn.disabled = false;
+          return;
+        }
+
+        const daysLeft = diffCalendarDays(state.todayKey, nextExam.date);
+        dom.examCountdownBtn.disabled = false;
+        if (daysLeft === 0) {
+          dom.examCountdownNum.textContent = "HOY";
+          dom.examCountdownUnit.textContent = nextExam.time ? nextExam.time.split("–")[0] : "examen";
+          dom.examCountdownLabel.textContent = "¡Hoy tienes examen!";
+        } else {
+          dom.examCountdownNum.textContent = String(daysLeft);
+          dom.examCountdownUnit.textContent = daysLeft === 1 ? "día" : "días";
+          dom.examCountdownLabel.textContent = `Próximo examen · ${formatShortSpanishDate(nextExam.date)}`;
+        }
+        dom.examCountdownName.textContent = nextExam.subject;
+      }
+
+      function init() {
+        bindEvents();
+        renderWeekdaySelector();
+        renderFixedTimeline(true);
+        renderCalendar();
+        renderTimerCard();
+        renderDailyTasks();
+        renderExamCountdown();
+
+        // Recuperar sesión activa si se recargó la página en modo enfoque
+        if (state.activeSession) {
+          enterFocusMode(true);
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

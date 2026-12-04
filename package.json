@@ -1,0 +1,56 @@
+{
+  "name": "organizador-estudio",
+  "productName": "Organizador de Estudio",
+  "version": "1.0.0",
+  "description": "Organizador personal minimalista de estudio, tareas diarias y exámenes",
+  "license": "MIT",
+  "keywords": [
+    "study",
+    "timer",
+    "tasks",
+    "calendar",
+    "electron",
+    "vanilla-js"
+  ],
+  "main": "main.js",
+  "scripts": {
+    "icon": "node scripts/generate-icon.js",
+    "start": "electron .",
+    "build": "node scripts/build-win.js"
+  },
+  "build": {
+    "appId": "com.personal.organizadorestudio",
+    "productName": "Organizador de Estudio",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "index.html",
+      "main.js",
+      "preload.js",
+      "assets/**/*",
+      "package.json"
+    ],
+    "afterPack": "./scripts/afterPack.js",
+    "win": {
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Organizador-de-Estudio-Portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "rcedit": "^5.0.2"
+  }
+}

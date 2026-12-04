@@ -1,0 +1,21 @@
+# Dependencias y compilaciones
+node_modules/
+dist/
+release/
+
+# Datos locales del usuario y accesos directos de escritorio
+datos_app/
+datos.json
+datos.corrupt-*.json
+window-state.json
+*.lnk
+
+# Logs y archivos temporales
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Editores
+.vscode/
+.idea/
